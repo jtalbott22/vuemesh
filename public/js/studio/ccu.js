@@ -1,4 +1,4 @@
-// Studio, part 8 of 31: Camera control for the phones.
+// Studio, part 8 of 32: Camera control for the phones.
 // Loads after sources.js: that import comes first, so the parts run in order (see ../studio.js).
 import './sources.js';
 import { toast, esc, announce } from '/js/vm.js';
@@ -14,6 +14,7 @@ import { localCtl } from './sources.js';
 import { mixRows } from './stream.js';
 import { sendDm } from './room.js';
 import { renderTimeline } from './edit.js';
+import { KEY_DEFAULTS, backgroundName, keyOf, keySeen, keyedPic, sampleColor, setBackground, setKey } from './key.js';
 
 // ---------------------------------------------------------- camera control ----
 // The control room's camera control (a broadcast "CCU"): its own window with every live
@@ -61,6 +62,17 @@ main{flex:1;overflow:auto;padding:10px;display:grid;grid-template-columns:repeat
 .btns button[aria-pressed="true"]{background:#f2c037;color:#111;border-color:#f2c037}
 .btns button:disabled{opacity:.4;cursor:default}
 .btns .cut{margin-left:auto;background:var(--tally);border-color:var(--tally);color:#fff}
+
+.keyp{border-top:1px solid var(--line);padding-top:6px;display:grid;gap:6px}
+.keyp .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.64rem;font-weight:700;letter-spacing:.06em;color:var(--text-2)}
+.keyp .sw{width:18px;height:18px;border-radius:4px;border:1px solid var(--line);display:inline-block;flex:none}
+.keyp select,.keyp input[type=text]{font:inherit;font-size:.72rem;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--text);min-width:0;flex:1}
+.keyp input[type=file]{font-size:.66rem;max-width:100%}
+.keyp a{color:var(--text-2);font-weight:700}
+.keyp .st{font-weight:600;letter-spacing:0;color:var(--muted)}
+.keyp .st.ok{color:#3ddc6b}
+.pic.picking{cursor:copy;outline:2px solid #f2c037;outline-offset:-2px}
+.pic .keytag{position:absolute;right:6px;top:6px;font:800 .6rem var(--mono);letter-spacing:.08em;background:#3ddc6b;color:#111;padding:1px 6px;border-radius:3px;pointer-events:none}
 .off{position:absolute;inset:0;background:#000b;display:grid;place-items:center;text-align:center;padding:20px;border-radius:12px;color:#fff;font-weight:600}
 `;
 const ccuHtml = (theme) => `<!doctype html><html lang="en"${theme ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8">
@@ -93,6 +105,27 @@ window.addEventListener('pagehide', () => ccuWin?.close());
 
 const ccuCams = () => camOrder().filter((p) => live.get(p)?.video);
 const fmtEv = (v) => (v > 0 ? '+' : '') + (+v).toFixed(1);
+var keyOpen = new Set(), keyPick = null, keyMatte = new Set(); // (camera control's own: which key panels are open, a colour being picked, the matte shown)
+const rgbCss = (c) => (c ? `rgb(${c.join(',')})` : 'transparent');
+function keyPanel(peer) {
+  const l = live.get(peer);
+  if (!l || l.screen) return '';
+  const open = keyOpen.has(peer), s = keyOf(peer);
+  const head = `<div class="btns"><button type="button" data-kact="open" aria-expanded="${open}">KEY ${open ? '▾' : '▸'}</button>${open ? `<button type="button" data-kact="on" aria-pressed="${s.on}" title="The key on the program, the preview and the corner picture">KEY ON AIR</button><button type="button" data-kact="matte" aria-pressed="${keyMatte.has(peer)}" title="Show the key's matte here: white is kept, black is keyed out">MATTE</button>` : ''}</div>`;
+  if (!open) return `<div class="keyp">${head}</div>`;
+  const kk = (key, label, v, min, max, step) => `<label class="k"><span>${label}</span><input type="range" data-kk="${key}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(l.name)}: key ${label.toLowerCase()}"><output data-ko="${key}">${(+v).toFixed(2)}</output></label>`;
+  return `<div class="keyp" aria-label="${esc(l.name)}: chroma key">${head}
+    <div class="row btns"><button type="button" data-kact="pick1" aria-pressed="${keyPick?.peer === peer && keyPick.which === 'k1'}" class="kb">PICK SCREEN</button><i class="sw" data-ksw="k1" style="background:${rgbCss(s.k1)}"></i>
+      <button type="button" data-kact="pick2" aria-pressed="${keyPick?.peer === peer && keyPick.which === 'k2'}" class="kb" title="The second shade: the markers on the wall">PICK MARKERS</button><i class="sw" data-ksw="k2" style="background:${rgbCss(s.k2)}"></i>${s.k2 ? '<button type="button" data-kact="clear2" class="kb" title="Key one colour only">×</button>' : ''}</div>
+    ${kk('sim', 'SIMILARITY', s.sim, 0.01, 0.4, 0.005)}
+    ${kk('soft', 'SOFTNESS', s.soft, 0, 0.3, 0.005)}
+    ${kk('spill', 'SPILL', s.spill, 0, 1, 0.01)}
+    ${kk('zoom', 'BG ZOOM', s.zoom, 0.5, 3, 0.01)}
+    <div class="row">BACKGROUND <input type="file" accept="image/*,video/*" data-kf="bg" aria-label="${esc(l.name)}: key background"><span class="st" data-kbg>${esc(backgroundName(peer) || 'none yet')}</span></div>
+    <div class="row"><select data-kf="anchor" aria-label="${esc(l.name)}: where the background goes"><option value="fill"${s.anchor === 'fill' ? ' selected' : ''}>Background fills the picture</option><option value="wall"${s.anchor === 'wall' ? ' selected' : ''}>Background pinned to the wall's markers</option></select></div>
+    ${s.anchor === 'wall' ? `<div class="row"><input type="text" data-kf="layout" value="${esc(s.layout)}" placeholder="Wall code: vmwall:…" spellcheck="false" aria-label="${esc(l.name)}: the wall's code, from the marker sheet"><a href="/markers" target="_blank" rel="noopener">Make markers</a></div><div class="row"><span class="st" data-kst></span></div>` : ''}
+  </div>`;
+}
 function ccuCard(peer) {
   const l = live.get(peer), c = l.cam, n = liveNo(peer) || '';
   const k = (key, label, v, min, max, step, shown, how, off) => `<label class="k"><span>${label}<br><small>${how}</small></span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${v}" ${c && !off ? '' : 'disabled'} aria-label="${esc(l.name)}: ${label}"><output data-o="${key}">${shown}</output></label>`;
@@ -106,16 +139,17 @@ function ccuCard(peer) {
     ${k('ct', 'CONTRAST', c.ct, 0.5, 1.6, 0.01, c.ct.toFixed(2), c.local ? (c.ctn ? 'camera' : 'not on this camera') : 'digital', c.local && !c.ctn)}
     <div class="btns"><button type="button" data-act="lock" aria-pressed="${c.lock}" ${c.canLock ? '' : 'disabled title="This camera can&#39;t lock from a browser"'}>AE/AF LOCK</button><button type="button" data-act="wb" aria-pressed="${c.wb}" ${c.canWb ? '' : 'disabled title="This camera can&#39;t lock white balance from a browser"'}>WB LOCK</button><button type="button" data-act="auto">AUTO</button><button type="button" class="cut" data-act="cut">CUT ${n}</button></div>
     ${l.local ? '<p class="hint" style="margin:0">A camera on this computer: on the studio\u2019s own clock, no QR Beacon needed.</p>' : l.screen ? '' : `<form class="msg" data-msg><input type="text" maxlength="140" placeholder="Message ${esc(l.name)}…" aria-label="Message ${esc(l.name)}"><button type="submit">Send</button></form>`}
+    ${keyPanel(peer)}
     ${c.remote ? '' : `<div class="off">${esc(l.name)} has turned off remote control in the camera's settings.</div>`}`
     : `${l.screen ? `<p class="hint" style="margin:0">${l.local ? 'A screen on this computer' : 'Another computer\u2019s screen'}: nothing to adjust from here${l.local ? '' : ' (its share page sends it sharp, or smooth while a video plays)'}.</p>` : '<p class="hint" style="margin:0">Waiting for this camera to send its settings (it needs VUEMesh 0.21 or later: reload the camera page).</p>'}
-    <div class="btns"><button type="button" class="cut" data-act="cut">CUT ${n}</button></div>`}
+    <div class="btns"><button type="button" class="cut" data-act="cut">CUT ${n}</button></div>${keyPanel(peer)}`}
   </section>`;
 }
 export function ccuSync() {
   const w = ccuWin;
   if (!w || w.closed) return;
   const peers = ccuCams();
-  const sig = peers.map((p) => `${p}:${!!live.get(p).screen}:${!!live.get(p).cam}:${live.get(p).cam?.remote}:${live.get(p).cam?.zmax}:${live.get(p).cam?.evn}:${(live.get(p).cam?.lenses || []).map((x) => x.id).join(',')}`).join('|');
+  const sig = peers.map((p) => `${p}:${!!live.get(p).screen}:${!!live.get(p).cam}:${live.get(p).cam?.remote}:${live.get(p).cam?.zmax}:${live.get(p).cam?.evn}:${(live.get(p).cam?.lenses || []).map((x) => x.id).join(',')}:${keyOpen.has(p)}:${keyOf(p).anchor}:${!!keyOf(p).k2}:${keyPick?.peer === p ? keyPick.which : ''}:${keyOf(p).on}:${keyMatte.has(p)}`).join('|');
   const main = w.document.getElementById('cams');
   if (!main) return;
   if (sig !== ccuSig) {
@@ -153,6 +187,12 @@ function bindCcu(w) {
     ccuSend(peer, { [key === 'z' ? 'zoom' : key]: v });
   };
   d.addEventListener('input', (e) => {
+    const kr = e.target.closest('[data-kk]'), kc = e.target.closest('.cam');
+    if (kr && kc) {
+      setKey(kc.dataset.peer, { [kr.dataset.kk]: +kr.value });
+      kc.querySelector(`[data-ko="${kr.dataset.kk}"]`).textContent = (+kr.value).toFixed(2);
+      return;
+    }
     const r = e.target.closest('[data-k]'), card = e.target.closest('.cam');
     if (!r || !card) return;
     r.dataset.touched = Date.now();
@@ -161,10 +201,30 @@ function bindCcu(w) {
     send(card.dataset.peer, key, v, false);
   });
   d.addEventListener('change', (e) => {
+    const kf = e.target.closest('[data-kf]'), kc = e.target.closest('.cam');
+    if (kf && kc) {
+      const peer = kc.dataset.peer;
+      if (kf.dataset.kf === 'bg') {
+        setBackground(peer, kf.files?.[0]);
+        const st = kc.querySelector('[data-kbg]');
+        if (st) st.textContent = kf.files?.[0]?.name || '';
+        kf.value = '';
+      } else {
+        setKey(peer, { [kf.dataset.kf]: kf.value.trim() });
+        ccuSync();
+      }
+      return;
+    }
     const r = e.target.closest('[data-k]'), card = e.target.closest('.cam');
     if (r && card) send(card.dataset.peer, r.dataset.k, +r.value, true);
   });
   d.addEventListener('dblclick', (e) => {
+    const kr = e.target.closest('[data-kk]'), kc = e.target.closest('.cam');
+    if (kr && kc) {
+      kr.value = String(KEY_DEFAULTS[kr.dataset.kk]);
+      kr.dispatchEvent(new w.Event('input', { bubbles: true }));
+      return;
+    }
     const r = e.target.closest('[data-k]'), card = e.target.closest('.cam');
     if (!r || !card) return;
     r.value = String({ z: 1, ev: 0, ct: 1 }[r.dataset.k]);
@@ -177,6 +237,33 @@ function bindCcu(w) {
     const peer = card.dataset.peer, l = live.get(peer);
     const lens = e.target.closest('[data-lens]')?.dataset.lens;
     if (lens) return ccuSend(peer, { lens });
+    const kact = e.target.closest('[data-kact]')?.dataset.kact;
+    if (kact) {
+      if (kact === 'open') keyOpen.has(peer) ? keyOpen.delete(peer) : keyOpen.add(peer);
+      else if (kact === 'on') {
+        const on = !keyOf(peer).on;
+        setKey(peer, { on });
+        note(`${l?.name || 'A camera'}: key ${on ? 'on' : 'off'}`);
+      } else if (kact === 'matte') keyMatte.has(peer) ? keyMatte.delete(peer) : keyMatte.add(peer);
+      else if (kact === 'pick1' || kact === 'pick2') {
+        const which = kact === 'pick1' ? 'k1' : 'k2';
+        keyPick = keyPick?.peer === peer && keyPick.which === which ? null : { peer, which };
+      } else if (kact === 'clear2') setKey(peer, { k2: null });
+      return ccuSync();
+    }
+    const pk = keyPick?.peer === peer && e.target.closest('[data-pic]');
+    if (pk) {
+      // a colour to key: from the camera's own picture, where it was clicked
+      const cv = pk.querySelector('canvas'), box = cv.getBoundingClientRect(), dr = cv._drawn, v = l?.video;
+      if (!dr || !v) return;
+      const cx = (((e.clientX - box.left) / box.width) * cv.width - dr.dx) / dr.dw, cy = (((e.clientY - box.top) / box.height) * cv.height - dr.dy) / dr.dh;
+      if (cx < 0 || cx > 1 || cy < 0 || cy > 1) return;
+      const r = l.view?.rect || { x: 0, y: 0, w: 1, h: 1 };
+      const rgb = sampleColor(v, r.x + cx * r.w, r.y + cy * r.h);
+      if (rgb) setKey(peer, { [keyPick.which]: rgb });
+      keyPick = null;
+      return ccuSync();
+    }
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'lock') return ccuSend(peer, { lock: !l?.cam?.lock });
     if (act === 'wb') return ccuSend(peer, { wb: !l?.cam?.wb });
@@ -344,15 +431,52 @@ function ccuDrawCard(w, el, scopesDue) {
     const box = cv.getBoundingClientRect(), dpr = w.devicePixelRatio || 1;
     const W = Math.round(box.width * dpr), H = Math.round(box.height * dpr);
     if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
-    const g = cv.getContext('2d'), v = l.video;
+    const g = cv.getContext('2d'), v = l.video, peer = el.dataset.peer;
     g.fillStyle = '#000';
     g.fillRect(0, 0, W, H);
     if (v?.readyState >= 2 && v.videoWidth) {
       const r = l.view?.rect || { x: 0, y: 0, w: 1, h: 1 };
       const sw = r.w * v.videoWidth, sh = r.h * v.videoHeight, k = Math.min(W / sw, H / sh);
       const dw = sw * k, dh = sh * k, dx = (W - dw) / 2, dy = (H - dh) / 2;
-      g.drawImage(v, r.x * v.videoWidth, r.y * v.videoHeight, sw, sh, dx, dy, dw, dh);
+      // (the key, while its panel is open or it's on air; never while a colour is being picked)
+      const keyShown = keyPick?.peer !== peer && (keyOf(peer).on || keyOpen.has(peer));
+      const src = keyShown ? keyedPic(peer, v, { preview: true, matte: keyMatte.has(peer) }) : v;
+      g.drawImage(src, r.x * v.videoWidth, r.y * v.videoHeight, sw, sh, dx, dy, dw, dh);
       cv._drawn = { dx, dy, dw, dh };
+      el.querySelector('[data-pic]').classList.toggle('picking', keyPick?.peer === peer);
+      // the markers it found, and the wall's outline
+      const seen = keyShown && keySeen(peer);
+      if (seen) {
+        const P = ([u, q]) => [dx + ((u - r.x) / r.w) * dw, dy + ((q - r.y) / r.h) * dh];
+        const poly = (pts) => {
+          g.beginPath();
+          pts.map(P).forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y));
+          g.closePath();
+          g.stroke();
+        };
+        g.lineWidth = Math.max(1, dpr);
+        g.strokeStyle = '#f2c037';
+        seen.quads.forEach(poly);
+        if (seen.wall) {
+          g.strokeStyle = seen.status === 'locked' ? '#3ddc6b' : '#f2c037aa';
+          g.setLineDash([6 * dpr, 4 * dpr]);
+          poly(seen.wall);
+          g.setLineDash([]);
+        }
+      }
+      const st = el.querySelector('[data-kst]');
+      if (st && seen) {
+        const say = seen.status === 'no layout' ? 'Paste the wall’s code from the marker sheet' : seen.status === 'locked' ? `WALL FOUND · ${seen.used} marker${seen.used === 1 ? '' : 's'}` : seen.status === 'held' ? 'WALL HELD · no markers in sight' : 'LOOKING FOR THE WALL…';
+        if (st.textContent !== say) st.textContent = say;
+        st.classList.toggle('ok', seen.status === 'locked');
+      }
+      let kt = el.querySelector('.keytag');
+      if (keyOf(peer).on && !kt) {
+        kt = w.document.createElement('span');
+        kt.className = 'keytag';
+        kt.textContent = 'KEYED';
+        el.querySelector('[data-pic]').append(kt);
+      } else if (!keyOf(peer).on && kt) kt.remove();
     }
     // paused by the person on the camera: say so, as the studio's tile does
     let pz = el.querySelector('.pz');

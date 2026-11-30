@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wall markers — VUEMesh</title>
+<meta name="description" content="Make tracking markers for a green or blue screen: cut them in a second shade of vinyl, and VUEMesh's keyer pins a background to the wall as the camera moves, while both shades key out.">
+<link rel="canonical" href="https://vuemesh.com/markers">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/js/theme-boot.js"></script>
+<link href="/css/archivo.css" rel="stylesheet">
+<link rel="stylesheet" href="/css/vm.css">
+<style>
+  .mk { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  .mk h1 { margin: .1em 0 .3em; }
+  .mk .lead { color: var(--soft); max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 18px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  form { display: grid; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  form .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  form label { display: grid; gap: 4px; font-size: .82rem; font-weight: 700; color: var(--text-2); }
+  form label small { font-weight: 500; color: var(--muted); }
+  form input[type=number], form select { width: 100%; }
+  form input[type=color] { width: 100%; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--field); }
+  .check { display: flex !important; grid-template-columns: none; align-items: center; gap: 8px; font-weight: 600 !important; }
+  .out { display: grid; gap: 14px; min-width: 0; }
+  .stage { background: var(--surface-2); border-radius: 12px; padding: 14px; display: grid; place-items: center; min-height: 300px; }
+  .stage svg { max-width: 100%; max-height: 62vh; height: auto; display: block; }
+  .stats { color: var(--soft); font-size: .9rem; }
+  .stats b { color: var(--text); }
+  .warn { color: var(--tally); font-weight: 700; }
+  .code { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .code code { font-size: 1rem; padding: 6px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); overflow-wrap: anywhere; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .how { margin-top: 30px; max-width: 75ch; }
+  .how li { margin: .4em 0; }
+  #test { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; cursor: none; }
+  #test[hidden] { display: none; }
+  #test svg { width: 100vw; height: 100vh; }
+  #guide { display: none; }
+  @media print {
+    body > *:not(#guide) { display: none !important; }
+    #guide { display: block; color: #000; background: #fff; font: 11pt system-ui, sans-serif; }
+    #guide svg { width: 100%; max-height: 60vh; }
+    #guide table { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 10pt; }
+    #guide td, #guide th { border: 1px solid #999; padding: 2pt 4pt; text-align: left; }
+    #guide .pats { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6pt; margin-top: 10pt; }
+    #guide .pats div { text-align: center; font-size: 8pt; break-inside: avoid; }
+    #guide .pats svg { width: 100%; height: auto; }
+  }
+</style>
+</head>
+<body class="vm-page">
+<header class="vm-top">
+  <a class="vm-mark" href="/"><i aria-hidden="true"></i>VUEMesh</a><a data-vm-version hidden></a>
+  <span class="vm-spacer"></span>
+  <button type="button" id="themeBtn"></button>
+</header>
+<main class="mk">
+  <p class="vm-eyebrow pvw">Keyer · wall markers</p>
+  <h1>Markers for a green screen</h1>
+  <p class="lead">Cut these in vinyl a shade darker (or lighter) than your screen and put them on it. The studio's keyer takes out both shades, and uses the markers to pin a background to the wall: pan, tilt or zoom, and the background moves with the wall, like a virtual set. Paste the wall's code into Camera control → KEY.</p>
+
+  <div class="grid">
+    <form id="f" aria-label="The wall and its markers">
+      <label>Units
+        <select id="units"><option value="cm">Centimetres</option><option value="in">Inches</option></select>
+      </label>
+      <div class="pair">
+        <label>Wall width <input type="number" id="w" min="30" step="any" required></label>
+        <label>Wall height <input type="number" id="h" min="30" step="any" required></label>
+      </div>
+      <label>Shape
+        <select id="shape"><option value="rect">Rectangle</option><option value="oval">Oval (a round pop-up screen)</option></select>
+      </label>
+      <div class="pair">
+        <label>Marker size <small>bigger is seen from further away</small><input type="number" id="size" min="3" step="any" required></label>
+        <label>Spacing <small>centre to centre</small><input type="number" id="pitch" min="4" step="any" required></label>
+      </div>
+      <label>The markers are
+        <select id="shade"><option value="darker">Darker than the screen</option><option value="lighter">Lighter than the screen</option></select>
+      </label>
+      <div class="pair">
+        <label>Screen colour <input type="color" id="c1" value="#00b140"></label>
+        <label>Marker colour <input type="color" id="c2" value="#009237"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="mirror"> Mirror the cut file (heat-transfer vinyl, pressed face down)</label>
+      <label>Vinyl width <small>the cut file is laid out to fit</small><input type="number" id="roll" min="5" step="any" required></label>
+    </form>
+
+    <div class="out">
+      <div class="stage" id="stage" aria-label="The wall, with its markers"></div>
+      <p class="stats" id="stats" aria-live="polite"></p>
+      <div class="code"><span>Wall code:</span> <code id="code"></code><button type="button" id="copy">Copy</button></div>
+      <div class="acts">
+        <button type="button" class="primary" id="dlCut">Cut file (SVG)</button>
+        <button type="button" id="dlWall">Full-colour wall (SVG)</button>
+        <button type="button" id="print">Print placement guide</button>
+        <button type="button" class="go" id="testBtn">Test on this screen</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="how">
+    <h2>Making the wall</h2>
+    <ol>
+      <li><b>The vinyl:</b> close to the screen's colour, a little darker or lighter. Hold a sample against the screen in front of the camera, pick both in Camera control → KEY (PICK SCREEN, then PICK MARKERS), and check MATTE: both should be black. On cloth that folds, use heat-transfer (iron-on) vinyl, matte not glossy, and tick Mirror: it bends with the cloth when the screen is folded away.</li>
+      <li><b>Cut and weed:</b> each marker is one piece with holes in it. Keep the ring whole.</li>
+      <li><b>Place them</b> as the placement guide shows (each one's distance from the wall's top left corner, and its pattern the right way up). A centimetre out is fine.</li>
+      <li><b>In the studio:</b> Camera control → KEY on that camera: pick the colours, choose a background, choose <i>pinned to the wall's markers</i>, and paste the wall code. The markers it sees are outlined, and the wall's edge turns green when it has it.</li>
+    </ol>
+    <p>Light the wall evenly (the markers are found by their shade against the wall right around them, so a soft gradient is fine, a hard shadow across one isn't). The markers don't all need to be in sight: one is enough, more is steadier. While someone stands in front of all of them, the background holds where it was.</p>
+    <p><b>Test it first</b> without any vinyl: Test on this screen shows the wall on this display. Point a camera at it.</p>
+  </section>
+  <footer class="vm-foot"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/changelog">What's new</a><a href="https://github.com/jtalbott22/vuemesh">Source code</a></footer>
+</main>
+<div id="test" hidden role="dialog" aria-label="The wall on this screen (click or press Escape to close)"></div>
+<div id="guide" aria-hidden="true"></div>
+<script src="/js/version.js" type="module"></script>
+<script type="module" src="/js/markers-page.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-// Studio, part 26 of 31: picture-in-picture, live: a camera in a corner of the program.
+// Studio, part 26 of 32: picture-in-picture, live: a camera in a corner of the program.
 // Loads after picsync.js: that import comes first, so the parts run in order (see ../studio.js).
 //
 // A shared screen (slides, a demo) on air with the presenter in a corner, live: the camera
@@ -16,6 +16,7 @@ import { sw, swActive } from './switcher.js';
 import { mixGates } from './mixer.js';
 import { localRecFollow } from './sources.js';
 import { picOf } from './picsync.js';
+import { keyedPic } from './key.js';
 
 const KEY = 'vm_pip';
 const CORNERS = { br: 'Bottom right', bl: 'Bottom left', tr: 'Top right', tl: 'Top left' };
@@ -95,7 +96,7 @@ export function drawPip(g, W, H) {
   if (peer !== tallied) changed(peer);
   else if (peer && shown.a < 1) mixGates(); // (its sound fades with it)
   if (!peer) return;
-  const l = live.get(peer), frame = picOf(peer) || l?.video;
+  const l = live.get(peer), frame = keyedPic(peer, picOf(peer) || l?.video);
   if (!frame) return;
   const w = Math.round((W * pip.size) / 100), h = Math.round((w * 9) / 16), m = Math.round(W * 0.025);
   const x = pip.corner.endsWith('l') ? m : W - w - m, y = pip.corner.startsWith('t') ? m : H - h - m;
@@ -114,7 +115,7 @@ export function drawPipPreview(g, W, H, under) {
   if (!pip || mode !== 'live' || onBreak() || !wants(under)) return;
   // (on air now: the camera it would take the corner from, when that's a camera; else the usual choice)
   const peer = isCamera(liveActive) && liveActive !== under && hasPicture(liveActive) && pip.cam === 'auto' ? liveActive : cameraFor(under);
-  const l = peer && live.get(peer), frame = l && (picOf(peer) || l.video);
+  const l = peer && live.get(peer), frame = l && keyedPic(peer, picOf(peer) || l.video);
   if (!frame) return;
   const w = Math.round((W * pip.size) / 100), h = Math.round((w * 9) / 16), m = Math.round(W * 0.025);
   const x = pip.corner.endsWith('l') ? m : W - w - m, y = pip.corner.startsWith('t') ? m : H - h - m;
