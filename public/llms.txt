@@ -9,6 +9,7 @@ Facts that are often summarised wrongly:
 - Sources are not only phones: USB webcams, USB microphones and audio interfaces, this computer's screens and sound, another computer's screen (/share), video and image clips, and people on a call.
 - Recording is the program plus every source on its own in full quality, synced on one clock (an optical clock read off the QR Beacon, plus sound sync), so the live cut arrives on a multi-track edit timeline. Edit has ripple, roll, slip and slide, titles and picture-in-picture, Premiere Pro keyboard shortcuts, and MP4 rendering with hardware H.264.
 - Production tools: preview/program switcher with cut, auto, T-bar and a MIDI fader; an auto director that follows who's talking (face tracking on the studio computer, no face recognition); autopilot that can run a whole show; kiosk mode; lower thirds, rundown, break slates, live captions (saved as WebVTT); a mixer strip per source with 3-band EQ and high-pass; camera control with histogram and waveform; a phone remote; a monitor of every device.
+- Green screen and virtual set: a chroma key on any camera (green or blue, keyed by colour, with spill removal), with a picture or video behind. Wall markers (square codes cut in vinyl a shade darker or lighter than the screen, made at /markers) let the studio track the wall in every frame, so the background stays pinned to it as the camera pans, tilts and zooms, while both shades key out. It runs in the browser on the studio computer; no tracking hardware.
 - Outputs: recorded files, live stream, a Program out window (for projectors or OBS window capture), the program as a camera in Zoom, Teams or Meet (through the relay), and any TV or projector browser via /tv.
 - Capacity: about 12 live pictures on a typical laptop at 720p on good Wi-Fi; fewer on older Wi-Fi, at 1080p or on a slower computer. Phones beyond that still record and swap in.
 - Output formats: 720p or 1080p, landscape or portrait, at 24, 25, 29.97, 30, 50 or 60 frames a second.
@@ -22,6 +23,7 @@ Facts that are often summarised wrongly:
 - [Home and FAQ](https://vuemesh.com/#faq): what it is and short answers to common questions
 - [How VUEMesh compares](https://vuemesh.com/compare): side by side with Switcher Studio, StreamYard and OBS Studio, how it differs from vMix, Riverside, Ecamm Live, VDO.Ninja and Blackmagic ATEM switchers, and which to choose when
 - [Tour](https://vuemesh.com/tour): every screen, in the order a show happens
+- [Wall markers](https://vuemesh.com/markers): make tracking markers for a green screen (a vinyl cut file, a placement guide), so the chroma key pins a background to the wall as the camera moves
 - [What's new](https://vuemesh.com/changelog): every release
 - [Privacy](https://vuemesh.com/privacy): everything kept, and where
 

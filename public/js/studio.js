@@ -38,4 +38,5 @@
 //   29. callin.js         a call's people as sources; the call sees the program
 //   30. song.js           song mode in Edit: a tempo, bars and beats, the click
 //   31. overdub.js        recording takes over the edit, one part at a time
-import './studio/overdub.js';
+//   32. key.js            the chroma key, and backgrounds pinned to a marked wall
+import './studio/key.js';

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.101.0 — a green screen, and a background that stays on the wall
+**Deploy:** `./aws/deploy.sh` (site only). It builds on 0.100.0.
+
+**Key any camera: Camera control → KEY.** Take out a green or blue screen and put a picture or a video behind whoever's in front, on the program, the preview and the corner picture (so in Record program and the stream too). **PICK SCREEN** and click the screen in the picture; **MATTE** shows what's kept (white) and taken out (black); **Similarity**, **Softness** and **Spill** tune it; **KEY ON AIR** puts it on. It keys by colour, not brightness, so a screen in a soft shadow still goes. The cameras' own recordings stay as shot.
+
+**A background pinned to the wall.** Put **wall markers** on the screen, cut in vinyl a shade darker or lighter than it, and the background stays on the wall as the camera pans, tilts and zooms, like a broadcast virtual set, while both shades key out. **PICK MARKERS** on one, choose **Background pinned to the wall's markers**, and paste the wall's code. The markers it sees are outlined, and the wall's edge turns green when it has it. One marker in sight is enough; with every one hidden, the background holds where it was. The wall is worked out for each frame before it goes on air, so the background keeps time with the picture.
+
+**[/markers](https://vuemesh.com/markers) makes the wall:** its size and shape (oval pop-up screens too), the markers' size and spacing, a **cut file** for a vinyl cutter (mirrored for iron-on vinyl on cloth that folds), a full-size colour file for printing, a **placement guide** to print, and **Test on this screen**, to try it with a camera before cutting anything.
+
+**Kept in this browser:** each camera's key settings (`vm_keys`), its background (IndexedDB `vm_keybg`) and the marker page's last wall (`vm_markers_sheet`), on the Privacy page. With no graphics acceleration, the key is worked out on the processor, at a lower resolution.
+
 ## 0.100.0 — recording takes over the edit
 **Deploy:** `./aws/deploy.sh` (site only). It builds on 0.99.0.
 

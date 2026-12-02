@@ -26,6 +26,7 @@ for portrait phones.
 | File | Screen | Size | What it should show |
 | --- | --- | --- | --- |
 | `studio.webp` | The studio | 1600 × 1000 | Four cameras in, one on air (red), one in preview (green), the switcher open with the T-bar, the audio mixer dock along the bottom with meters moving, the Break and Black tiles above the cameras. |
+| `key.webp` | Green screen and wall markers | 1600 × 1000 | For now, the marker page (`/markers`, dark theme) with a wall laid out. Better, from a real show: Camera control with KEY open on a camera aimed at a green screen with wall markers, someone in front, a background pinned to the wall, the markers outlined and the wall's edge green (WALL FOUND). |
 | `beacon.webp` | The beacon | 1600 × 1000 | Full screen on a TV or laptop: the code, the show's name, the clock, "3 phones in". A photo of it on a real screen in a real room works even better. |
 | `kiosk.webp` | The kiosk | 1600 × 1000 | A kiosk show running: the program on air beside the join code, a couple of phones joined. |
 | `camera.webp` | The camera | phone, sideways | The camera on a phone, on air (tally lit), the zoom rail and lens buttons showing, "Synced". |

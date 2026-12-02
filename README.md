@@ -109,7 +109,7 @@ every angle, already cut on the timeline and ready to re-cut.
 - [Keyboard](#keyboard)
 - [Security model](#security-model)
 - [Privacy](#privacy)
-- [Guides](#guides): streaming, the WHIP receiver, the phone remote, kiosks, video calls and more
+- [Guides](#guides): streaming, a green screen and a virtual set, the WHIP receiver, the phone remote, kiosks, video calls and more
 - [Known limits](#known-limits)
 - [Contributing](#contributing) and [License](#license)
 
@@ -127,7 +127,7 @@ every angle, already cut on the timeline and ready to re-cut.
 - **Phones and tablets** as cameras or microphones, with full-quality local recording, tally lights, and messages from the director.
 - **People on a call**, from anywhere: the studio starts or joins a call (`/call`), and each person in it is a source, their camera and sound, and any screen they share. The call sees the program and hears it without themselves.
 - **Clips** for ads, b-roll, a pre-made package, a bumper or a logo: video or images, ready in Sources, aired with a click (once and back to the camera, or looped), with their sound on their own mixer strip. Aired video clips land in Edit where they aired.
-- **Camera control** for every camera, as far as each device allows: zoom, exposure, contrast, white balance and focus, with a histogram and waveform.
+- **Camera control** for every camera, as far as each device allows: zoom, exposure, contrast, white balance and focus, with a histogram and waveform, and a **chroma key** (KEY) for any camera.
 
 </td>
 <td width="50%" valign="top">
@@ -140,6 +140,7 @@ every angle, already cut on the timeline and ready to re-cut.
 - **Faces and speakers:** face tracking on the cameras (on the studio's computer, no face recognition) keeps the shot on air framed like a camera operator would, lets the auto director cut to whoever's talking and change angle on them at a pause, and labels Speaker 1, Speaker 2… across cameras, for you to name: the names go on captions, tiles and lower thirds.
 - **Live captions** of the program's sound, recognised on the studio's computer (Chrome 139+ or Edge; the sound isn't sent anywhere): on the picture, and saved with Record program as a `.vtt` captions file.
 - **Picture-in-picture**: a camera in the corner over a shared screen, the presenter beside their slides.
+- **Green screen and virtual set:** a chroma key on any camera (green or blue, with spill removal and a matte view) puts a picture or video behind whoever's in front. Put **wall markers** on the screen, cut in a second shade of it (made at [`/markers`](https://vuemesh.com/markers)), and the background is pinned to the wall: it moves with the wall as the camera pans, tilts and zooms, like a broadcast virtual set, while both shades key out. See [the guide](#a-green-screen-and-a-virtual-set).
 - **Live picture quality follows the show**: sharp on air, light on standby (see [the table](#live-picture-quality)).
 - **Record-only overflow:** past 12 live pictures (the most it shows at once; how many run smoothly depends on the computer, picture size and network), more phones still record and wait to swap in.
 
@@ -589,6 +590,44 @@ Program out's Edit picture, which never leaves the computer, starts at 12 Mbps w
 what it may; its size and frame rate; what's holding it back: the network or the phone's encoder)
 and the stream's rate and picture.
 
+### A green screen and a virtual set
+
+Any camera can be keyed: its green (or blue) screen taken out and a picture or a video put behind
+it, on the program, the preview and the corner picture. The cameras' own recordings stay as shot.
+
+1. **Camera control → KEY** on the camera. **PICK SCREEN** and click the screen in its picture.
+2. Choose a **background** (a picture or a video file; kept in this browser, per camera).
+3. Turn on **MATTE** to check the key (white is kept, black is keyed out) and adjust
+   **Similarity** (how close to the screen's colour is taken out), **Softness** (the edge) and
+   **Spill** (the screen's colour bounced onto people). **KEY ON AIR** puts it on the program.
+
+**Pinned to the wall.** A background that just fills the picture slides about when the camera
+moves. With **wall markers** it stays on the wall: square codes cut in vinyl a shade darker (or
+lighter) than the screen, which the keyer takes out along with the screen, while the studio finds
+them in every picture and works out where the wall is.
+
+1. Open [**/markers**](https://vuemesh.com/markers), enter the wall's size and shape (rectangles,
+   or oval pop-up screens), and the markers' size and spacing. Download the **cut file** (SVG, at
+   full size, for a Cricut, Silhouette or any vinyl cutter) and print the **placement guide**.
+   For cloth that folds, use heat-transfer (iron-on) vinyl and tick **Mirror**.
+2. Stick or press each marker where the guide shows (a centimetre out is fine).
+3. In **Camera control → KEY**: **PICK SCREEN**, then **PICK MARKERS** on one of the markers,
+   choose **Background pinned to the wall's markers**, and paste the **wall code** from the marker
+   page (`vmwall:…`). The markers it sees are outlined in the picture, and the wall's edge turns
+   green once it has it.
+
+Try it first with no vinyl: **Test on this screen** on the marker page shows the wall on a
+monitor; point a camera at it. One marker in sight is enough, more is steadier; while every marker
+is hidden (someone standing in front of them all) the background holds where it was. Light the
+wall evenly, and keep markers about 40 pixels or more across in the picture.
+
+How it works: each marker is 6 × 6 cells (a ring and 16 data cells; 130 codes, any two at least 4
+cells apart however they're turned). Its number is its place on the wall, so the wall code is all
+the studio needs. They're looked for in a background thread in every frame as it arrives, before
+the program's picture delay is up, so where the wall was belongs to the frame that goes on air. The
+code is in `public/js/markers.js` (markers, finding them, fitting the wall), `public/js/keyer.js`
+(the key, on the graphics card) and `public/js/studio/key.js`.
+
 ### A WHIP receiver on your own computer
 
 `tools/whip_receiver.py` takes the studio's program on a computer of yours (on the same network,
@@ -749,6 +788,7 @@ These are the limits known today, and what has and hasn't been tested on real ha
 - Render MP4 holds decoded audio in memory; for films over about 30 minutes it writes straight to disk when the browser allows it, but very long events may be better split.
 - The Terms are a starting point, not legal advice. Have a lawyer review them before you charge money or turn publishing on.
 - Export renders in real time on the host laptop (keep the tab in front).
+- The chroma key is on the live program (and Record program and the stream), not yet in Edit's render. A wall that bows (a pop-up screen that isn't taut) is treated as flat, so a background pinned to it can slip a little near the edges. The key and the markers were tested on synthetic pictures and a simulated camera; real screens, vinyl and lighting still need checking.
 - Remote viewers watch the live stream for now (and, once publishing is on, the published director's cut). Watching any single angle remotely would mean hosting every clip, which is the expensive thing this design avoids.
 
 </details>
