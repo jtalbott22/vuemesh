@@ -8,6 +8,7 @@ export function memoryStore() {
   const lans = new Map(); // slug -> a local show's address and its owner
   const counters = new Map(); // rate counts (TURN passwords an hour)
   const flags = new Map(); // small settings (the relay's troubleshooting log, its last report)
+  const near = new Map(); // token -> a studio's nearby listing ({tag, token, eventId, since, orientation, at})
   const clone = (o) => (o ? JSON.parse(JSON.stringify(o)) : null);
   return {
     async getEvent(id) { return clone(events.get(id)); },
@@ -78,6 +79,10 @@ export function memoryStore() {
     async getFlag(name) { return clone(flags.get(name) || null); },
     async setFlag(name, value) { flags.set(name, clone(value)); },
     async listTraffic(from, to) { return [...traffic.values()].filter((d) => d.day >= from && d.day <= to).sort((a, b) => a.day.localeCompare(b.day)).map(clone); },
+    async putNear(rec) { near.set(rec.token, clone(rec)); },
+    async listNear(tag) { return [...near.values()].filter((r) => r.tag === tag).map(clone); },
+    async delNear(tag, token) { if (near.get(token)?.tag === tag) near.delete(token); },
+    async getNearEvent(token) { return near.get(token)?.eventId || null; },
     async getLan(slug) { return clone(lans.get(slug) || null); },
     async putLanIfAbsent(rec) {
       if (lans.has(rec.slug)) return false;

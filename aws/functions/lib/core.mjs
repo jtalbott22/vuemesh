@@ -122,6 +122,7 @@ async function route(req, deps) {
   if (seg[0] === 'relay' && seg[1] === 'report' && req.method === 'POST' && seg.length === 2) return relayReport(req, deps, now);
   if (seg[0] === 'admin') return admin(req, seg.slice(1), deps, now);
   if (seg[0] === 'lan') return lan(req, seg.slice(1), deps, now);
+  if (seg[0] === 'nearby' && req.method === 'GET' && seg.length === 1) return nearbyList(req, deps, now);
   if (seg[0] !== 'events') throw new HttpError(404, 'Unknown endpoint');
   const m = req.method.toUpperCase();
 
@@ -157,6 +158,10 @@ async function route(req, deps) {
   if (!key || sha256hex(key) !== meta.hostKeyHash) throw new HttpError(403, 'Host key required');
 
   if (seg[2] === 'host' && m === 'GET') return { status: 200, body: { ok: true } };
+
+  // The studio says it's open, so TVs on its network can find it (every minute while it is), or
+  // that it's closing or doesn't want to be found (on: false).
+  if (seg[2] === 'nearby' && m === 'POST' && seg.length === 3) return nearbyAdvertise(req, id, meta, deps, now);
 
   // A local show's address (vuemesh-local.mjs on the studio's computer): <slug>.lan.vuemesh.com,
   // registered by a host (once; its secret is what lets it renew), so that it can get a certificate.
@@ -473,9 +478,12 @@ export async function signal(evt, deps) {
 
   if (evt.route === '$connect') {
     const q = evt.query || {};
-    const eventId = String(q.e || '').toUpperCase();
+    let eventId = String(q.e || '').toUpperCase();
+    // (a TV that picked a studio from the nearby list: its token, not the code, and only as a TV)
+    if (!eventId && q.n && q.role === 'display' && /^[A-Z0-9]{16}$/.test(String(q.n))) eventId = (await store.getNearEvent(String(q.n))) || '';
     const meta = /^[A-Z0-9]{6}$/.test(eventId) ? await store.getEvent(eventId) : null;
     if (!alive(meta, now)) return { status: 404 };
+    if (!q.e && meta.nearToken !== String(q.n)) return { status: 404 };
     if (meta.kind === 'call') return callConnect(meta, q, conn, deps, now);
     // (a remote: a phone the studio paired to control the show; it proves itself to the studio, not here)
     // (a display: a TV the studio shows its program on, the Apple TV app or /tv; it's let in by the studio, not here)
@@ -817,6 +825,73 @@ async function lan(req, seg, deps) {
     return { status: 200, body: { ok: true } };
   }
   throw new HttpError(405, 'PUT or DELETE');
+}
+
+// ------------------------------------------------------------------ nearby ---
+// A TV finds the studios open on its own network, with no code to type. A web page can't announce
+// itself on a network (no Bonjour in a browser), so the server matches them by where they come
+// from: the same public address (IPv4), or the same /64 (IPv6), is one home or office. An address
+// on a private network (the dev server) counts as that network.
+//
+// A shared address isn't always one place (carrier-grade NAT, a campus), so the list never has an
+// event's code, which would let a camera or a viewer in with no one's say: only a token for the
+// studio's current listing, which joins as a TV and nothing else, and a TV still needs Accept in
+// the studio. The studio tells the TV the code once it's accepted. No address is kept (a mark of it
+// with the day's salt, gone in two days, as the visitor counts), and no name: the list says when
+// each studio started, and its shape.
+export const NEARBY_TTL_MS = 3 * 60_000; // (the studio says it's there every minute)
+
+/** The network an address is on, as a string to match: null when there's no address. */
+export function netOf(ip) {
+  let a = String(ip || '').trim().toLowerCase();
+  if (!a) return null;
+  if (a.startsWith('::ffff:') && a.includes('.')) a = a.slice(7);
+  if (a.includes('.')) {
+    const o = a.split('.').map(Number);
+    if (o.length !== 4 || o.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    const priv = o[0] === 10 || o[0] === 127 || (o[0] === 172 && o[1] >= 16 && o[1] < 32) || (o[0] === 192 && o[1] === 168) || (o[0] === 169 && o[1] === 254) || (o[0] === 100 && o[1] >= 64 && o[1] < 128);
+    return priv ? 'private' : `4:${a}`;
+  }
+  a = a.split('%')[0];
+  if (a === '::1' || /^f[cd]/.test(a) || /^fe[89ab]/.test(a)) return 'private';
+  const [head, tail = ''] = a.split('::');
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const full = a.includes('::') ? [...h, ...Array(8 - h.length - t.length).fill('0'), ...t] : h;
+  if (full.length !== 8) return null;
+  return `6:${full.slice(0, 4).map((x) => parseInt(x || '0', 16).toString(16)).join(':')}`;
+}
+async function netTag(req, deps, now) {
+  const net = netOf(req.ip);
+  return net ? sha256hex(`near|${net}|${await daySalt(deps.store, dayOf(now))}`).slice(0, 32) : null;
+}
+
+async function nearbyAdvertise(req, id, meta, deps, now) {
+  const { store } = deps;
+  const on = req.body?.on !== false && meta.kind !== 'call' && meta.kind !== 'tv' && !meta.kiosk;
+  const tag = on ? await netTag(req, deps, now) : null;
+  // (moved networks, or stopped: the old listing goes)
+  if (meta.nearTag && meta.nearTag !== tag) await store.delNear(meta.nearTag, meta.nearToken);
+  if (!tag) {
+    if (meta.nearTag) await store.updateEvent(id, { nearTag: null });
+    return { status: 200, body: { ok: true, listed: false } };
+  }
+  const token = meta.nearToken || randomId(16);
+  if (meta.nearTag !== tag || meta.nearToken !== token) await store.updateEvent(id, { nearTag: tag, nearToken: token });
+  await store.putNear({ tag, token, eventId: id, since: meta.runSince || now, orientation: meta.orientation || 'landscape', at: now, ttl: Math.floor((now + NEARBY_TTL_MS) / 1000) + 60 });
+  return { status: 200, body: { ok: true, listed: true, every: 60 } };
+}
+
+async function nearbyList(req, deps, now) {
+  const tag = await netTag(req, deps, now);
+  const list = tag ? await deps.store.listNear(tag) : [];
+  const studios = [];
+  for (const r of list.filter((r) => now - r.at < NEARBY_TTL_MS).sort((a, b) => b.since - a.since).slice(0, 12)) {
+    const meta = await deps.store.getEvent(r.eventId);
+    // (a studio still open and still listed here: not one that closed or moved since)
+    if (!alive(meta, now) || meta.nearToken !== r.token || meta.nearTag !== tag || now - (meta.hostSeenAt || 0) >= LIVE_WINDOW_MS) continue;
+    studios.push({ n: r.token, since: r.since, orientation: r.orientation });
+  }
+  return { status: 200, body: { studios } };
 }
 
 // ------------------------------------------------------------- relay report ---

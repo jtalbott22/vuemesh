@@ -28,9 +28,26 @@ struct Server {
 
     struct Event: Decodable {
         let id: String
-        let title: String
+        let title: String? // (the server never has the name: the studio sends it once paired)
         let orientation: String?
         let live: Bool?
+    }
+
+    /// A studio open on this TV's network (core.mjs, nearby): its listing's token, never its code
+    /// or name, and when it started.
+    struct NearStudio: Decodable, Identifiable, Equatable {
+        let n: String
+        let since: Double
+        let orientation: String?
+        var id: String { n }
+    }
+
+    /// GET /api/nearby: the studios open on this TV's network, newest first.
+    func nearby() async throws -> [NearStudio] {
+        struct List: Decodable { let studios: [NearStudio] }
+        let (data, res) = try await URLSession.shared.data(from: api.appendingPathComponent("nearby"))
+        guard (res as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+        return try JSONDecoder().decode(List.self, from: data).studios
     }
 
     /// GET /api/events/{code}: 404 when there's no such event.

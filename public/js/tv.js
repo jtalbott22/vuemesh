@@ -132,13 +132,29 @@ async function join(code) {
     return;
   }
   eventId = code;
-  stopListening(); // (a studio's program now: phones on this TV's own code wait until it's left)
   localStorage.setItem('vm_tv_event', code);
   history.replaceState(null, '', `/tv?e=${code}`);
+  connect();
+}
+
+// A studio picked from the ones open on this network: its listing's token, not its code, which
+// the studio says once it accepts this screen (paired, below). (core.mjs, nearby)
+function joinNear(token) {
+  $('#joinErr').textContent = '';
+  localStorage.setItem('vm_tv_name', $('#screenName').value.trim() || 'TV screen');
+  eventId = '';
+  ev = null;
+  connect(token);
+}
+
+function connect(near = '') {
+  stopListening(); // (a studio's program now: phones on this TV's own code wait until it's left)
+  stopNearby();
   waiting('Looking for the studio…');
   sock?.close();
   sock = meshSocket({
     eventId, role: 'display', cid,
+    query: () => (eventId ? { e: eventId } : { n: near }), // (once accepted, the code: a reconnect doesn't need the listing)
     name: localStorage.getItem('vm_tv_name') || 'TV screen',
     onPeers: (peers) => {
       const h = peers.find((p) => p.role === 'host');
@@ -175,6 +191,13 @@ function hello() {
 function onDisplay(m) {
   if (m.t === 'waiting') return waiting('Waiting for the studio to accept this screen. It shows up under TV screens.');
   if (m.t === 'paired') {
+    // (found nearby: now this screen knows the code, and keeps it for next time)
+    if (!eventId && /^[A-Z0-9]{6}$/.test(m.e || '')) {
+      eventId = m.e;
+      ev = { ...ev, id: eventId, title: showName(eventId) || undefined };
+      localStorage.setItem('vm_tv_event', eventId);
+      history.replaceState(null, '', `/tv?e=${eventId}`);
+    }
     localStorage.setItem('vm_tv_key_' + eventId, m.key);
     if (m.title) ev = { ...ev, title: m.title };
     $('#bTitle').textContent = ev?.title || eventId;
@@ -666,7 +689,37 @@ function landing() {
   show('joinView');
   if (!document.activeElement?.closest?.('#joinForm')) eventCode.inputs[0].focus();
 }
-const startListening = () => listen({ onLanding: landing });
+const startListening = () => (listen({ onLanding: landing }), startNearby());
+
+// ---- studios open on this network ----------------------------------------------
+// While the landing page shows, every 5 s: the server's list of studios open on this TV's network
+// (by when each started; never a name or a code). Picking one asks it to show its program here.
+let nearTimer = null;
+const hhmm = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+async function nearbyNow() {
+  if ($('#joinView').hidden) return;
+  const r = await api('nearby').catch(() => null);
+  const list = r?.studios || [];
+  const box = $('#nearBtns');
+  const was = box.contains(document.activeElement) ? document.activeElement.dataset.near : null;
+  box.innerHTML = list.map((st, i) => `<button type="button" data-near="${esc(st.n)}">${list.length > 1 ? `Studio ${i + 1}` : 'Studio'}<small>open since ${esc(hhmm(st.since))}${st.orientation === 'portrait' ? ' · portrait' : ''}</small></button>`).join('');
+  $('#near').hidden = !list.length;
+  $('#codeSay').hidden = !!list.length;
+  if (was) box.querySelector(`[data-near="${CSS.escape(was)}"]`)?.focus();
+}
+function startNearby() {
+  clearInterval(nearTimer);
+  nearbyNow();
+  nearTimer = setInterval(nearbyNow, 5000);
+}
+function stopNearby() {
+  clearInterval(nearTimer);
+  nearTimer = null;
+}
+$('#nearBtns').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-near]');
+  if (b) joinNear(b.dataset.near);
+});
 
 // ---- start: an event in the address, or the last one, or the landing page (listening) ----
 const start = eventIdFromUrl() || localStorage.getItem('vm_tv_event') || '';

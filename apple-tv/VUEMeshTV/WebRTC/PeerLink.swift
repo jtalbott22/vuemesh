@@ -19,9 +19,7 @@ final class PeerLink: NSObject {
         case mediaData(Data)             // a piece of it
     }
 
-    private static let factory: RTCPeerConnectionFactory = {
-        RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(), decoderFactory: RTCDefaultVideoDecoderFactory())
-    }()
+    private static let factory: RTCPeerConnectionFactory = makePlayOnlyFactory()
 
     private var pc: RTCPeerConnection?
     private var ctl: RTCDataChannel?

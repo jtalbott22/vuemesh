@@ -1238,7 +1238,9 @@
       <div class="sIn">
       <p class="fine" style="margin:0 0 6px">Show the program on an Apple TV, or on any screen with a browser at <b>/tv</b>, on this network. The picture goes straight from this computer.</p>
       <ul class="remotes" id="tvList" aria-live="polite"></ul>
-      <p class="fine" id="tvNone" style="margin:0 0 6px">No TVs yet. Open VUEMesh on the TV and enter <b id="tvEventCode"></b>; it shows up here to accept.</p>
+      <p class="fine" id="tvNone" style="margin:0 0 6px">No TVs yet. Open VUEMesh on the TV and pick this studio, or enter <b id="tvEventCode"></b>; it shows up here to accept.</p>
+      <label class="check"><input type="checkbox" id="tvNearby" checked> TVs on this network can find this studio</label>
+      <p class="fine" style="margin:0 0 6px">They see that a studio is open and when it started, never its name or code, and still need Accept here.</p>
       <label class="row" style="gap:8px;align-items:center;margin:8px 0 4px;font-weight:600">Cameras watching the program: up to <input type="number" id="camsWatch" min="0" max="24" step="1" style="width:4.2em"></label>
       <p class="fine" style="margin:0 0 6px">A small picture, no sound, beside each one's record button: camera 1 first, then 2, and so on (0: none). Each is a picture this computer sends. One watching full screen is paused here (WATCHING); click it to call them back.</p>
       </div>

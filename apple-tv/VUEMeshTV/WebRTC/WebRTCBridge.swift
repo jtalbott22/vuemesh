@@ -4,6 +4,7 @@
 // these aliases; nothing else in the app names the framework.
 
 import LiveKitWebRTC
+import AVFoundation
 
 typealias RTCPeerConnectionFactory = LKRTCPeerConnectionFactory
 typealias RTCPeerConnection = LKRTCPeerConnection
@@ -33,3 +34,19 @@ typealias RTCIceGatheringState = LKRTCIceGatheringState
 typealias RTCPeerConnectionState = LKRTCPeerConnectionState
 typealias RTCSdpType = LKRTCSdpType
 typealias RTCRtpMediaType = LKRTCRtpMediaType
+
+/// A factory whose audio only plays. WebRTC's default audio module opens the microphone even for
+/// receive-only sound, and tvOS kills an app that touches the microphone without asking (TCC). The
+/// AudioEngine module with its input switched off never does, and the session is playback only.
+func makePlayOnlyFactory() -> RTCPeerConnectionFactory {
+    let session = LKRTCAudioSessionConfiguration.webRTC()
+    session.category = AVAudioSession.Category.playback.rawValue
+    session.mode = AVAudioSession.Mode.moviePlayback.rawValue
+    session.categoryOptions = []
+    LKRTCAudioSessionConfiguration.setWebRTC(session)
+    let f = LKRTCPeerConnectionFactory(audioDeviceModuleType: .audioEngine, bypassVoiceProcessing: true,
+                                       encoderFactory: RTCDefaultVideoEncoderFactory(),
+                                       decoderFactory: RTCDefaultVideoDecoderFactory(), audioProcessingModule: nil)
+    f.audioDeviceModule.setEngineAvailability(LKRTCAudioEngineAvailability(isInputAvailable: false, isOutputAvailable: true))
+    return f
+}

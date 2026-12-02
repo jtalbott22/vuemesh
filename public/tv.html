@@ -158,6 +158,11 @@
   .lqr canvas { display: block; width: clamp(140px, 15vw, 300px); height: auto; border-radius: 1vmin; image-rendering: pixelated; }
   .lqr .link { padding-left: 0; font-size: .8em; }
   #joinView .err:empty { min-height: 0; }
+  .near { display: grid; gap: 1.4vh; justify-items: start; }
+  .nearBtns { display: flex; flex-wrap: wrap; gap: 1vw; }
+  .nearBtns button { font: 600 clamp(18px, 1.5vw, 32px)/1.2 var(--cond); padding: .7em 1.1em; border-radius: .5em; background: var(--surface-2, #22252b); color: var(--text); border: 1px solid var(--line); cursor: pointer; display: grid; justify-items: start; gap: .15em; }
+  .nearBtns button small { font: 500 .7em/1 var(--sans, inherit); color: var(--text-2); }
+  .nearBtns button:hover, .nearBtns button:focus-visible { border-color: var(--accent, #e8372c); outline: 2px solid var(--accent, #e8372c); outline-offset: 2px; }
   /* (a narrow or upright screen: one above the other) */
   @media (max-aspect-ratio: 5/4) {
     html, body { font-size: clamp(16px, 1.5vh, 28px); }
@@ -182,7 +187,12 @@
     <div class="side" aria-labelledby="joinH">
       <p class="eyebrow">From a studio</p>
       <h1 id="joinH">Show a studio’s program</h1>
-      <p class="say">Enter the event code. It’s on the studio and on every QR Beacon.</p>
+      <div class="near" id="near" hidden>
+        <p class="say">Open on this network</p>
+        <div class="nearBtns" id="nearBtns" role="group" aria-label="Studios open on this network"></div>
+        <p class="say">Or enter the event code. It’s on the studio and on every QR Beacon.</p>
+      </div>
+      <p class="say" id="codeSay">Enter the event code. It’s on the studio and on every QR Beacon.</p>
       <form id="joinForm">
         <div class="cells" id="eventCells" role="group" aria-label="Event code, 6 characters"></div>
         <div class="row">
