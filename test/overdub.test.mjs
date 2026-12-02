@@ -80,3 +80,33 @@ assert.deepEqual([c.name, b.muted, c.stack], ['Guitar · take 3', false, true], 
 assert.equal(seq.tracks.indexOf(c), seq.tracks.indexOf(b) + 1, 'with its part, not after Voice');
 assert.deepEqual(O.partsOf(seq), ['Guitar', 'Voice']);
 ok('takes: each on its own track, replacing or stacked, kept with their part');
+
+// the parts to choose from: this song's first (with takes), then yours, then the common ones
+const song = S.newSequence();
+O.placeTake(song, { part: 'Guitar', src: 'g1', start: 0, dur: 1000 });
+O.placeTake(song, { part: 'Guitar', src: 'g2', start: 0, dur: 1000 });
+O.placeTake(song, { part: 'Lead vocal', src: 'v1', start: 0, dur: 1000 });
+const ch = O.partChoices(song, ['Kazoo', '  lead   VOCAL ', 'Glockenspiel']);
+assert.deepEqual(ch.slice(0, 4), [
+  { name: 'Guitar', group: 'song', takes: 2 },
+  { name: 'Lead vocal', group: 'song', takes: 1 },
+  { name: 'Kazoo', group: 'yours', takes: 0 },
+  { name: 'Glockenspiel', group: 'yours', takes: 0 },
+]);
+assert.equal(ch.filter((c) => c.name.toLowerCase() === 'lead vocal').length, 1, 'each part once, whatever its capitals');
+assert.ok(ch.some((c) => c.name === 'Harmonica' && c.group === 'more') && ch.length > 30);
+assert.equal(O.partChoices(S.newSequence())[0].name, 'Lead vocal', 'with nothing yet, the common ones');
+ok('parts: this song’s, then yours, then the common ones, each once');
+
+// typing your own: tidied, newest first, no repeats, removable
+assert.equal(O.cleanPart('  Bari   sax  '), 'Bari sax');
+assert.equal(O.cleanPart('x'.repeat(60)).length, O.PART_MAX);
+assert.equal(O.cleanPart('   '), '');
+let mine = O.withPart([], 'Kazoo');
+mine = O.withPart(mine, 'Theremin');
+mine = O.withPart(mine, 'kazoo');
+assert.deepEqual(mine, ['kazoo', 'Theremin'], 'added again: to the top, as typed this time');
+assert.deepEqual(O.withPart(mine, 'KAZOO', true), ['Theremin']);
+assert.deepEqual(O.withPart(mine, '  '), mine, 'nothing typed adds nothing');
+assert.equal(Array.from({ length: 50 }, (_, i) => `P${i}`).reduce((m, p) => O.withPart(m, p), []).length, 40, 'at most 40 kept');
+ok('your own parts: tidied, newest first, once each, and removable');

@@ -173,7 +173,7 @@ every angle, already cut on the timeline and ready to re-cut.
 - **Record the program** to a file while the show runs, and **every source on its own** in full quality. **Quality first** (under Output, for a powerful computer) about doubles both bitrates, and lets the camera on air send up to 15 Mbit/s on the local network.
 - **Stream out** over WHIP straight from the browser (Twitch, Restream, Cloudflare Stream), or to **RTMP** services (YouTube, Facebook, Kick, Vimeo) through a small local relay.
 - **Program out** window for a projector or OBS, and the program **as a webcam** in Zoom, Teams or Meet.
-- **TV screens:** `/tv` in any browser, or the **Apple TV app**, plays the live program from the studio over the LAN.
+- **TV screens:** `/tv` in any browser, or the **Apple TV app**, plays the live program from the studio over the LAN. No code to type: a TV lists the studios open on its network, and the studio accepts it.
 - **Straight to a TV, no studio:** `/tv` opens with a studio's code to type and, beside it, the TV's own code and QR. Phones and computers that join with it appear side by side as they come and go, up to nine, one full screen at a tap. Nothing is recorded.
 - **Each camera person gets their part of the live cut** on their own device.
 

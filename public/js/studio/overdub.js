@@ -10,8 +10,8 @@
 // earlier ones; a stacked take (a double or a harmony) plays with them.
 //
 // Takes are recordings like any other: kept in this browser with the event's clips (IndexedDB),
-// as WAV files, and played from memory to the sample (EditPlayer.bufferFor). The microphone chosen
-// and the latency measured for it are kept in this browser too (vm_overdub).
+// as WAV files, and played from memory to the sample (EditPlayer.bufferFor). The microphone chosen,
+// the latency measured for it, and the parts you've typed in are kept in this browser too (vm_overdub).
 import './song.js';
 import { toast, now, announce } from '/js/vm.js';
 import * as idb from '/js/idb.js';
@@ -41,7 +41,7 @@ player.bufferFor = (id) => {
 
 if (box) {
   const ui = {
-    sum: $('#takeSum'), part: $('#takePart'), parts: $('#takeParts'), input: $('#takeInput'), level: $('#takeLevel'),
+    sum: $('#takeSum'), parts: $('#takePartList'), partNow: $('#takePartNow'), partAdd: $('#takePartAdd'), partNew: $('#takePartNew'), input: $('#takeInput'), level: $('#takeLevel'),
     stack: $('#takeStack'), count: $('#takeCount'), lat: $('#takeLat'), measure: $('#takeMeasure'), go: $('#takeGo'), note: $('#takeNote'),
   };
   const saved = () => {
@@ -173,7 +173,7 @@ if (box) {
   ui.go.onclick = () => (rec ? stopTake() : startTake());
 
   async function startTake() {
-    const part = ui.part.value.trim() || 'Take';
+    const part = chosenPart();
     try {
       await openMic();
     } catch (e) {
@@ -209,7 +209,7 @@ if (box) {
     stopTap();
     if (!box.open) closeMic();
     if (!anchor || stopT - r.from < 250) {
-      if (why) toast(why);
+      toast(why || (stopT < r.from ? 'Stopped during the count-in: nothing was recorded.' : 'Too short to keep: nothing was recorded.'));
       player.seek(r.from);
       return;
     }
@@ -238,7 +238,7 @@ if (box) {
     seq.auto = false; // (an edit made by hand now)
     commit();
     player.seek(r.from);
-    listParts();
+    renderParts();
     note(`Recorded ${meta.name}: ${(meta.dur / 1000).toFixed(1)} s, ${r.latency} ms latency taken off, peak ${Math.round(peak * 100)}%`);
     if (peak >= 0.999) toast(`${meta.name} clipped (too loud): turn the microphone or instrument down and record again.`, 7000);
     else if (peak < 0.01) toast(`${meta.name} is nearly silent: is the right microphone chosen?`, 7000);
@@ -278,10 +278,66 @@ if (box) {
     stopTake();
   });
 
-  function listParts() {
-    const parts = O.partsOf(seq);
-    ui.parts.innerHTML = [...new Set([...parts, 'Guitar', 'Voice', 'Harmony', 'Bass', 'Piano', 'Harmonica', 'Drums'])].map((p) => `<option value="${p.replace(/[<&>"]/g, '')}">`).join('');
+  // ---- the part: this song's, yours (typed in, kept in this browser), or a common one -----------
+  const escH = (s) => String(s).replace(/[<&>"]/g, (c) => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c]);
+  function chosenPart() {
+    const choices = O.partChoices(seq, saved().parts || []);
+    const want = O.cleanPart(saved().part).toLowerCase();
+    return (want && choices.find((c) => c.name.toLowerCase() === want)?.name) || O.cleanPart(saved().part) || choices[0].name;
   }
+  function choosePart(name) {
+    save({ part: O.cleanPart(name) });
+    renderParts();
+  }
+  function renderParts() {
+    const choices = O.partChoices(seq, saved().parts || []);
+    const cur = chosenPart();
+    if (!choices.some((c) => c.name === cur)) choices.unshift({ name: cur, group: 'yours', takes: 0 }); // (chosen, then taken off your list)
+    const heads = { song: 'In this song', yours: 'Yours', more: 'More' };
+    let html = '', last = '';
+    for (const c of choices) {
+      if (c.group !== last) html += `<p class="pgroup" aria-hidden="true">${heads[c.group]}</p>`;
+      last = c.group;
+      const on = c.name === cur;
+      html += `<span class="pchip ${c.group}"><button type="button" role="radio" aria-checked="${on}" tabindex="${on ? 0 : -1}" data-part="${escH(c.name)}"${c.takes ? ` aria-label="${escH(c.name)}, ${c.takes} take${c.takes > 1 ? 's' : ''}"` : ''}>${escH(c.name)}${c.takes ? `<small aria-hidden="true">${c.takes}</small>` : ''}</button>${c.group === 'yours' ? `<button type="button" class="prm" data-rmpart="${escH(c.name)}" aria-label="Take ${escH(c.name)} off your parts" title="Take it off your parts">×</button>` : ''}</span>`;
+    }
+    ui.parts.innerHTML = html;
+    ui.partNow.textContent = cur;
+  }
+  ui.parts.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rmpart]');
+    if (rm) {
+      save({ parts: O.withPart(saved().parts, rm.dataset.rmpart, true) });
+      renderParts();
+      return announce(`${rm.dataset.rmpart} taken off your parts`);
+    }
+    const b = e.target.closest('[data-part]');
+    if (b) choosePart(b.dataset.part);
+  });
+  // arrow keys move along the parts, as in any group of choices
+  ui.parts.addEventListener('keydown', (e) => {
+    const all = [...ui.parts.querySelectorAll('[data-part]')];
+    const i = all.indexOf(document.activeElement);
+    if (i < 0) return;
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (e.key === 'Home' || e.key === 'End' || step) {
+      e.preventDefault();
+      const next = all[e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : (i + step + all.length) % all.length];
+      choosePart(next.dataset.part);
+      ui.parts.querySelector(`[data-part="${CSS.escape(next.dataset.part)}"]`)?.focus();
+    }
+  });
+  // a part of your own: added to yours (and chosen); one that's already there is just chosen
+  ui.partAdd.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = O.cleanPart(ui.partNew.value);
+    if (!n) return ui.partNew.focus();
+    const known = O.partChoices(seq, saved().parts || []).find((c) => c.name.toLowerCase() === n.toLowerCase());
+    if (!known || known.group === 'yours') save({ parts: O.withPart(saved().parts, known?.name || n) });
+    choosePart(known?.name || n);
+    ui.partNew.value = '';
+    announce(`Part: ${known?.name || n}`);
+  });
 
   // ---- the menu ---------------------------------------------------------------------------------
   ui.count.onchange = () => {
@@ -302,7 +358,7 @@ if (box) {
     ui.count.value = String(Math.min(2, s.countIn));
     ui.count.disabled = !s.on;
     ui.count.title = s.on ? '' : 'Turn on Song → Bars and beats for a count-in';
-    listParts();
+    renderParts();
     showLatency();
     try {
       await openMic();
@@ -327,5 +383,6 @@ if (box) {
     }
     requestAnimationFrame(meter);
   })();
+  renderParts();
   showState();
 }
