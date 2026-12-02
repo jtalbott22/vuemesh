@@ -55,6 +55,7 @@ final class DisplayClient: ObservableObject {
     @Published var route = ""
     @Published var message = ""      // an error or a note under the status
     @Published var codeError = false // the last code was wrong
+    @Published var nearby: [Server.NearStudio] = [] // studios open on this network (the join screen)
     @Published var screenName: String {
         didSet { UserDefaults.standard.set(screenName, forKey: "screenName") }
     }
@@ -97,9 +98,47 @@ final class DisplayClient: ObservableObject {
         screenName = UserDefaults.standard.string(forKey: "screenName") ?? UIDevice.current.name
         serverBase = UserDefaults.standard.string(forKey: "serverBase") ?? Server.defaultBase
         renderer.onFirstFrame = { [weak self] in self?.objectWillChange.send() }
-        if let last = UserDefaults.standard.string(forKey: "lastEvent") {
+        if let last = UserDefaults.standard.string(forKey: "lastEvent"), !last.isEmpty {
             Task { await join(last) }
         }
+        Task { await watchNearby() }
+    }
+
+    // MARK: studios on this network
+
+    /// Every 5 s while the join screen shows: the studios open on this network, to pick with no
+    /// code (core.mjs, nearby). The list never has a code or a name; the studio says both once it
+    /// accepts this TV.
+    private func watchNearby() async {
+        while true {
+            if phase == .join, let s = try? await Server.load(base: serverBase) {
+                let list = (try? await s.nearby()) ?? []
+                if phase == .join, list != nearby { nearby = list }
+            } else if phase != .join, !nearby.isEmpty {
+                nearby = []
+            }
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    func joinNear(_ studio: Server.NearStudio) async {
+        message = ""
+        codeError = false
+        do {
+            server = try await Server.load(base: serverBase)
+        } catch {
+            message = "Can’t reach VUEMesh at \(serverBase). Check the network, or the server under This screen."
+            return
+        }
+        eventId = ""
+        title = ""
+        phase = .looking
+        sock?.close()
+        let s = MeshSocket(ws: server!.ws, eventId: "", near: studio.n, name: screenName, cid: cid)
+        s.onPeers = { [weak self] peers in self?.peers(peers) }
+        s.onSignal = { [weak self] from, data in self?.signal(from: from, data: data) }
+        sock = s
+        s.open()
     }
 
     private var key: String? {
@@ -208,6 +247,12 @@ final class DisplayClient: ObservableObject {
         case "waiting":
             phase = .waitingAccept
         case "paired":
+            // (picked nearby: the studio says the code now; kept for next time, and reconnects use it)
+            if eventId.isEmpty, let e = m["e"] as? String, Codes.valid(e, length: 6) {
+                eventId = e
+                sock?.eventId = e
+                UserDefaults.standard.set(e, forKey: "lastEvent")
+            }
             key = m["key"] as? String
             if let t = m["title"] as? String, !t.isEmpty { title = t }
             phase = .connecting

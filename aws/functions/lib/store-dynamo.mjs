@@ -5,6 +5,8 @@
 //   pk STATS        sk DAY#<date>    one day's anonymous counts (kept: no ttl)
 //   pk STATS        sk SNAP#<iso>    a growth snapshot saved from Admin (kept)
 //   pk RATE         sk TURN#<hour>#… a rate count (TURN passwords an hour), gone after the hour
+//   pk NEAR#<tag>   sk <token>       a studio TVs on its network can find (core.mjs nearby), gone in minutes
+//   pk NEARTOK#<token> sk T          which event that listing is, for the TV joining with it
 // Every item carries a ttl so nothing needs cleaning up by hand.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
@@ -223,6 +225,29 @@ export function dynamoStore(TableName) {
       return out;
     },
     /** True the first time a key is seen (it's forgotten after two days: the table's TTL). */
+    // a studio's nearby listing (its network's mark, its token): both items go with the ttl
+    async putNear(rec) {
+      const { tag, token, ...rest } = rec;
+      await Promise.all([
+        db.send(new PutCommand({ TableName, Item: { pk: `NEAR#${tag}`, sk: token, token, ...rest } })),
+        db.send(new PutCommand({ TableName, Item: { pk: `NEARTOK#${token}`, sk: 'T', eventId: rec.eventId, ttl: rec.ttl } })),
+      ]);
+    },
+    async listNear(tag) {
+      const r = await db.send(new QueryCommand({ TableName, KeyConditionExpression: 'pk = :p', ExpressionAttributeValues: { ':p': `NEAR#${tag}` }, Limit: 50 }));
+      return (r.Items || []).map(({ pk, sk, ...rest }) => ({ tag, ...rest }));
+    },
+    async delNear(tag, token) {
+      if (!tag || !token) return;
+      await Promise.all([
+        db.send(new DeleteCommand({ TableName, Key: { pk: `NEAR#${tag}`, sk: token } })),
+        db.send(new DeleteCommand({ TableName, Key: { pk: `NEARTOK#${token}`, sk: 'T' } })),
+      ]);
+    },
+    async getNearEvent(token) {
+      const item = (await db.send(new GetCommand({ TableName, Key: { pk: `NEARTOK#${token}`, sk: 'T' } }))).Item;
+      return item && (!item.ttl || item.ttl * 1000 > Date.now()) ? item.eventId : null;
+    },
     // a local show's address (vuemesh-local.mjs): who may put its certificate check in the DNS
     async getLan(slug) {
       return (await db.send(new GetCommand({ TableName, Key: { pk: `LAN#${slug}`, sk: 'L' } }))).Item || null;

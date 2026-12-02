@@ -1,7 +1,7 @@
 // Studio, part 23 of 31: the Monitor, the phone remote, TV screens.
 // Loads after export.js: that import comes first, so the parts run in order (see ../studio.js).
 import './export.js';
-import { toast, esc, now, drawQR, decodeQR } from '/js/vm.js';
+import { toast, esc, now, drawQR, decodeQR, api } from '/js/vm.js';
 import { studioAnswer, decode as decodeJoin } from '/js/qrjoin.js';
 import { RemoteHost } from '/js/remote-host.js';
 import { DisplayHub } from '/js/display-hub.js';
@@ -353,6 +353,37 @@ export function startDisplayHub() {
   const code = $('#tvEventCode');
   if (code) code.textContent = eventId;
   renderTvs();
+  startNearby();
+}
+
+// ---- TVs on this network find this studio ----------------------------------------------------
+// While the studio's open, it tells the server so every minute: a TV on the same network lists it
+// (by when it started, never its name or code) and asks to show the program, which still needs
+// Accept here. Off for every show on this computer with the box in TV screens. (core.mjs, nearby)
+const NEARBY_KEY = 'vm_tv_nearby';
+const nearbyOn = () => localStorage.getItem(NEARBY_KEY) !== '0';
+let nearbyTimer = null;
+function tellNearby(on = nearbyOn() && !sock?.paused) {
+  return api(`events/${eventId}/nearby`, { method: 'POST', host: key, body: { on } }).catch(() => {});
+}
+function startNearby() {
+  const box = $('#tvNearby');
+  if (box) {
+    box.checked = nearbyOn();
+    box.onchange = () => {
+      localStorage.setItem(NEARBY_KEY, box.checked ? '1' : '0');
+      tellNearby();
+      note(box.checked ? 'TVs on this network can find this studio' : 'TVs need the event code to find this studio');
+    };
+  }
+  clearInterval(nearbyTimer);
+  tellNearby();
+  nearbyTimer = setInterval(() => tellNearby(), 60_000);
+  // (closing: off the list now, not in three minutes)
+  addEventListener('pagehide', () => {
+    if (!nearbyOn()) return;
+    api(`events/${eventId}/nearby`, { method: 'POST', host: key, body: { on: false }, keepalive: true }).catch(() => {});
+  });
 }
 const TV_STATUS = { active: 'showing', starting: 'starting', connecting: 'connecting', joining: 'joining', away: 'not connected', error: 'can’t connect' };
 function renderTvs() {

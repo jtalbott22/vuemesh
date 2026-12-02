@@ -14,21 +14,36 @@ final class MeshSocket: NSObject, URLSessionWebSocketDelegate {
     var onPeers: (([Peer]) -> Void)?
     var onSignal: ((_ from: String, _ data: [String: Any]) -> Void)?
 
-    private let url: URL
+    private let ws: URL
+    private let name: String
+    private let cid: String
+    private let near: String
+    /// The event's code. Empty for a TV that picked a studio nearby: it connects with the listing's
+    /// token until the studio accepts it and says the code, which reconnects use from then on.
+    var eventId: String
     private var task: URLSessionWebSocketTask?
     private lazy var session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
     private var delay: TimeInterval = 1
     private var pingTimer: Timer?
     private var closed = false
 
-    init(ws: URL, eventId: String, name: String, cid: String) {
+    init(ws: URL, eventId: String, near: String = "", name: String, cid: String) {
+        self.ws = ws
+        self.eventId = eventId
+        self.near = near
+        self.name = name
+        self.cid = cid
+        super.init()
+    }
+
+    private var url: URL {
         var c = URLComponents(url: ws, resolvingAgainstBaseURL: false)!
         c.queryItems = [
-            URLQueryItem(name: "e", value: eventId), URLQueryItem(name: "role", value: "display"),
+            eventId.isEmpty ? URLQueryItem(name: "n", value: near) : URLQueryItem(name: "e", value: eventId),
+            URLQueryItem(name: "role", value: "display"),
             URLQueryItem(name: "peer", value: peer), URLQueryItem(name: "name", value: name), URLQueryItem(name: "cid", value: cid),
         ]
-        url = c.url!
-        super.init()
+        return c.url!
     }
 
     func open() {

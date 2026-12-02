@@ -1,6 +1,6 @@
 // Unit tests for the cloud core (the same code the Lambdas run), using the in-memory store.
 import assert from 'node:assert/strict';
-import { api, signal, iceServers, TURN_LIMITS, CALL, relaySig, RELAY_LOG_MAX_HOURS } from '../aws/functions/lib/core.mjs';
+import { api, signal, iceServers, TURN_LIMITS, CALL, relaySig, RELAY_LOG_MAX_HOURS, netOf, NEARBY_TTL_MS } from '../aws/functions/lib/core.mjs';
 import { guard } from '../aws/functions/lib/relay-guard.mjs';
 import { memoryStore } from '../aws/functions/lib/store-memory.mjs';
 import { geohash, nearbyCells } from '../aws/functions/lib/common.mjs';
@@ -804,6 +804,56 @@ ok('events expire after 30 days for the API and signaling');
     assert.equal(last('K1' + body.kind, 'ended'), undefined, `${body.kiosk ? 'a kiosk' : 'a TV'} runs on`);
   }
   ok("kiosks and a TV's own code aren't asked to confirm");
+}
+
+// ---- nearby: TVs find the studios open on their network, without the code ----
+{
+  assert.equal(netOf('73.12.4.9'), netOf('::ffff:73.12.4.9'), 'IPv4, plain or mapped, is one network');
+  assert.equal(netOf('2601:18c:4000:abcd:1:2:3:4'), netOf('2601:18c:4000:abcd::9'), 'IPv6: the same /64');
+  assert.notEqual(netOf('2601:18c:4000:abcd::1'), netOf('2601:18c:4000:abce::1'));
+  assert.equal(netOf('192.168.1.20'), netOf('::1'), 'private addresses (the dev server) are one network');
+  assert.equal(netOf(''), null);
+
+  const reqAt = (method, path, ip, body, headers = {}) => api({ method, path, body, headers, query: {}, ip }, deps);
+  const s = (await call('POST', '/events', { kind: 'show' })).body;
+  const h = { 'x-host-key': s.hostKey };
+  await signal({ route: '$connect', connectionId: 'nh1', query: { e: s.id, role: 'host', peer: 'NH', k: s.hostKey, start: '1' } }, { store, post: async () => true, now: () => clock });
+  assert.equal((await reqAt('POST', `/events/${s.id}/nearby`, '73.12.4.9', { on: true })).status, 403, 'only the studio lists itself');
+  assert.equal((await reqAt('POST', `/events/${s.id}/nearby`, '73.12.4.9', { on: true }, h)).body.listed, true);
+
+  const here = (await reqAt('GET', '/nearby', '73.12.4.9')).body.studios;
+  assert.equal(here.length, 1, 'a TV on the same network sees it');
+  assert.ok(!JSON.stringify(here).includes(s.id), 'never its code');
+  assert.match(here[0].n, /^[A-Z0-9]{16}$/);
+  assert.equal((await reqAt('GET', '/nearby', '73.12.4.10')).body.studios.length, 0, 'another network sees nothing');
+  assert.ok(!('nearToken' in (await call('GET', `/events/${s.id}`)).body) && !('nearTag' in (await call('GET', `/events/${s.id}`)).body), 'the event lookup has no listing');
+
+  // the token joins as a TV, and only as a TV
+  const tok = here[0].n;
+  const con = (id, q) => signal({ route: '$connect', connectionId: id, query: q }, { store, post: async () => true, now: () => clock });
+  assert.equal((await con('nt1', { n: tok, role: 'cam', peer: 'X' })).status, 404, 'not as a camera');
+  assert.equal((await con('nt2', { n: tok, role: 'viewer', peer: 'X' })).status, 404, 'nor a viewer');
+  assert.equal((await con('nt3', { n: 'AAAAAAAAAAAAAAAA', role: 'display', peer: 'X' })).status, 404, 'a made-up token goes nowhere');
+  assert.equal((await con('nt4', { n: tok, role: 'display', peer: 'TV1', name: 'Living Room' })).status, 200, 'as a TV');
+  assert.equal(await store.getConnEvent('nt4'), s.id, "in the studio's event, waiting for Accept");
+
+  // off: gone from the list, and its token no longer joins
+  await reqAt('POST', `/events/${s.id}/nearby`, '73.12.4.9', { on: false }, h);
+  assert.equal((await reqAt('GET', '/nearby', '73.12.4.9')).body.studios.length, 0, 'off the list');
+  assert.equal((await con('nt5', { n: tok, role: 'display', peer: 'TV2' })).status, 404, 'its token is spent');
+
+  // listed again, then quiet past the window: off the list
+  await reqAt('POST', `/events/${s.id}/nearby`, '73.12.4.9', {}, h);
+  assert.equal((await reqAt('GET', '/nearby', '73.12.4.9')).body.studios.length, 1);
+  clock += NEARBY_TTL_MS + 1000;
+  assert.equal((await reqAt('GET', '/nearby', '73.12.4.9')).body.studios.length, 0, 'a studio that stopped saying so drops off');
+
+  // a call, a kiosk and a TV's own code are never listed
+  for (const body of [{ kind: 'tv' }, { kiosk: true }]) {
+    const e = (await call('POST', '/events', body)).body;
+    assert.equal((await reqAt('POST', `/events/${e.id}/nearby`, '73.12.4.9', {}, { 'x-host-key': e.hostKey })).body.listed, false);
+  }
+  ok('nearby: TVs on the same network find open studios by a token, never the code; only as a TV');
 }
 
 console.log('\nAll core tests passed.');

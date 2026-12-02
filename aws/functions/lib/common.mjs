@@ -101,6 +101,7 @@ export function publicEvent(meta) {
   // (counting details stay private; no location, even on an old event; and no name, which an event
   // made before names stayed on the devices may still have till it deletes itself)
   // (a call's checks too: its key's and PIN's hashes, wrong PINs so far, the passes of those let in)
-  const { pk, sk, hostKeyHash, gh, pub, ttl, joined, usage, activeDay, lat: _lat, lon: _lon, title: _title, keyCheck: _kc, pinHash: _ph, pinFails: _pf, passes: _ps, byStudio: _bs, ...rest } = meta;
+  // (and its nearby listing: the token joins as a TV, so it's for TVs on the studio's network only)
+  const { pk, sk, hostKeyHash, gh, pub, ttl, joined, usage, activeDay, lat: _lat, lon: _lon, title: _title, keyCheck: _kc, pinHash: _ph, pinFails: _pf, passes: _ps, byStudio: _bs, nearTag: _nt, nearToken: _nk, ...rest } = meta;
   return rest;
 }

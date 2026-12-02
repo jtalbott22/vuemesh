@@ -146,7 +146,7 @@ export class DisplayHub {
     const prev = this.links.get(peer);
     if (prev && prev.key !== key) this.close(peer);
     if (!this.links.has(peer)) this.links.set(peer, { key, pc: null, ctl: null, state: { status: 'joining' }, tracks: [], pendingIce: [], remoteSet: false, lastSeen: Date.now() });
-    this.reply(peer, { t: 'paired', key, label: this.keys.get(key)?.name || 'TV', title: this.title?.() || '' });
+    this.reply(peer, { t: 'paired', key, e: this.eventId, label: this.keys.get(key)?.name || 'TV', title: this.title?.() || '' }); // (e: the code, for a TV that found this studio nearby)
     this.changed?.();
   }
 

@@ -59,3 +59,4 @@ aws/mail/.smtp-credentials
 # Apple TV: xcodegen makes the project; xcodebuild -derivedDataPath build
 apple-tv/VUEMeshTV.xcodeproj/
 apple-tv/build/
+apple-tv/tools/preview/

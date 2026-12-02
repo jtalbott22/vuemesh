@@ -67,14 +67,14 @@ if (!window.__vmViewed) {
   send({ p: location.pathname, r: document.referrer || '', u: q.get('utm_source') || q.get('ref') || '' });
 }
 
-export async function api(path, { method = 'GET', body, host, headers = {} } = {}) {
+export async function api(path, { method = 'GET', body, host, headers = {}, keepalive = false } = {}) {
   const h = { ...headers };
   if (body !== undefined && !(body instanceof ArrayBuffer) && !(body instanceof Blob)) {
     h['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
   if (host) h['X-Host-Key'] = host;
-  const res = await fetch(`${API}/${path}`, { method, body, headers: h });
+  const res = await fetch(`${API}/${path}`, { method, body, headers: h, keepalive }); // (keepalive: still sent as the page closes)
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
   return data;

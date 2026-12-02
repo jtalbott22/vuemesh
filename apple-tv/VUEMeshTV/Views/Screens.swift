@@ -23,16 +23,33 @@ struct RootView: View {
 struct JoinScreen: View {
     @EnvironmentObject var client: DisplayClient
     @State private var settings = false
+    @FocusState private var nearFocus: String?
 
     var body: some View {
-        VStack(spacing: 40) {
+        // (with studios to pick, everything shrinks a little so the screen still fits in 1080 points)
+        let near = !client.nearby.isEmpty
+        VStack(spacing: near ? 26 : 40) {
             Mark()
             Text("Show an event on this screen")
-                .font(Theme.display(96)).foregroundStyle(Theme.text)
+                .font(Theme.display(near ? 64 : 96)).foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center)
-            Text("Enter the event code. It’s on the studio and on every beacon.")
+            if near {
+                HStack(spacing: 30) {
+                    Text("Open on this network").font(Theme.label(32)).foregroundStyle(Theme.text2)
+                    ForEach(Array(client.nearby.enumerated()), id: \.element.id) { i, st in
+                        NearButton(title: client.nearby.count > 1 ? "Studio \(i + 1)" : "Studio", studio: st, focused: nearFocus == st.id) {
+                            Task { await client.joinNear(st) }
+                        }
+                        .focused($nearFocus, equals: st.id)
+                    }
+                }
+                // (the whole width is one focus section: Up from any key lands on a studio)
+                .frame(maxWidth: .infinity)
+                .focusSection()
+            }
+            Text(near ? "Or enter the event code." : "Enter the event code. It’s on the studio and on every beacon.")
                 .font(Theme.body(32)).foregroundStyle(Theme.text2)
-            CodeEntry(length: 6, bad: client.codeError) { code in
+            CodeEntry(length: 6, cellSize: near ? 96 : 132, bad: client.codeError) { code in
                 Task { await client.join(code) }
             }
             Text(client.message).font(Theme.body(28)).foregroundStyle(Theme.error).frame(minHeight: 36)
@@ -40,8 +57,48 @@ struct JoinScreen: View {
                 LinkButton(title: "This screen: \(client.screenName)") { settings = true }
             }
         }
-        .padding(60)
+        .padding(near ? 40 : 60)
         .sheet(isPresented: $settings) { SettingsSheet() }
+        // A studio appearing takes focus, so picking it is one press of Select. Not while a code's
+        // half typed, and not again while one already has focus.
+        .onChange(of: client.nearby) { old, list in
+            guard let first = list.first, old.isEmpty || !list.contains(where: { $0.id == nearFocus }) else { return }
+            nearFocus = first.id
+        }
+        .onAppear { nearFocus = client.nearby.first?.id }
+    }
+}
+
+/// A studio open on this network: picking it asks to show its program (the studio still accepts).
+/// Focused, it turns amber like the keys.
+struct NearButton: View {
+    let title: String
+    let studio: Server.NearStudio
+    let focused: Bool // (the join screen's focus: one .focused per button)
+    let action: () -> Void
+
+    private var since: String {
+        Date(timeIntervalSince1970: studio.since / 1000).formatted(date: .omitted, time: .shortened)
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 14) {
+                    Circle().fill(focused ? Theme.black : Theme.tally).frame(width: 16, height: 16)
+                    Text(title).font(Theme.display(46))
+                }
+                Text("open since \(since)\(studio.orientation == "portrait" ? " · portrait" : "")")
+                    .font(Theme.body(24))
+                    .foregroundStyle(focused ? Theme.black.opacity(0.75) : Theme.text2)
+            }
+            .foregroundStyle(focused ? Theme.black : Theme.text)
+            .padding(.horizontal, 32).padding(.vertical, 16)
+            .background(focused ? Theme.amber : Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(QuietButtonStyle())
+        .scaleEffect(focused ? 1.06 : 1)
+        .animation(.easeOut(duration: 0.12), value: focused)
     }
 }
 
