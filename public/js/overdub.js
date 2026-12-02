@@ -114,6 +114,47 @@ export function measureLatency(played, heard, sr, maxMs = 500) {
   return { ms: Math.round(ms * 10) / 10, sure: ms >= 0 && r.clarity > 1.6 && r.score > 8 };
 }
 
+/** Parts to choose from before any are typed in: voices, then the instruments a band or a bedroom has. */
+export const COMMON_PARTS = [
+  'Lead vocal', 'Backing vocals', 'Harmony', 'Rap', 'Spoken word',
+  'Acoustic guitar', 'Electric guitar', 'Lead guitar', 'Rhythm guitar', 'Slide guitar', 'Bass',
+  'Piano', 'Keys', 'Organ', 'Synth',
+  'Drums', 'Percussion', 'Shaker', 'Tambourine', 'Claps',
+  'Harmonica', 'Ukulele', 'Mandolin', 'Banjo', 'Fiddle', 'Violin', 'Cello',
+  'Saxophone', 'Trumpet', 'Trombone', 'Flute', 'Clarinet', 'Whistle',
+];
+export const PART_MAX = 40;
+
+/** A part's name as typed, tidied: spaces closed up, at most PART_MAX characters. '' if there's nothing. */
+export const cleanPart = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, PART_MAX).trim();
+
+/**
+ * The parts to show in the Record menu, each once (whatever its capitals), in three groups:
+ * 'song' the parts with takes in this edit (and how many), 'yours' the ones you've typed in,
+ * 'more' the common ones. A part in more than one group shows in the first.
+ * @param custom the parts you've added, newest first
+ */
+export function partChoices(seq, custom = []) {
+  const seen = new Set(), out = [];
+  const add = (name, group, takes = 0) => {
+    const n = cleanPart(name), k = n.toLowerCase();
+    if (!n || seen.has(k)) return;
+    seen.add(k);
+    out.push({ name: n, group, takes });
+  };
+  for (const p of partsOf(seq)) add(p, 'song', seq.tracks.filter((t) => t.take === p).length);
+  for (const p of custom) add(p, 'yours');
+  for (const p of COMMON_PARTS) add(p, 'more');
+  return out;
+}
+
+/** Your parts with one added (first, once, whatever its capitals) or taken away; at most 40 kept. */
+export function withPart(custom, name, remove = false) {
+  const n = cleanPart(name), k = n.toLowerCase();
+  const rest = (custom || []).filter((p) => cleanPart(p).toLowerCase() !== k);
+  return (remove || !n ? rest : [n, ...rest]).slice(0, 40);
+}
+
 /** The part names in an edit (the tracks of takes), in the order first recorded. */
 export const partsOf = (seq) => [...new Set(seq.tracks.filter((t) => t.take).map((t) => t.take))];
 

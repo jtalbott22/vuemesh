@@ -423,7 +423,17 @@
   .songbox[data-off] .songrow, .songbox[data-off] #songAt, .songbox[data-off] .chk:has(#songClick) { opacity: .5; }
   .songmenu[data-on] summary { color: var(--text); }
   .addmenu .menu.takebox { min-width: 320px; }
-  .takebox #takePart, .takebox #takeInput { flex: 2; min-width: 0; }
+  .takebox #takeInput, .takebox #takePartNew { flex: 2; min-width: 0; }
+  .partpick { display: grid; gap: 6px; }
+  .partpick #takePartNow { color: var(--tally); }
+  .partlist { display: flex; flex-wrap: wrap; gap: 4px; max-height: 172px; overflow-y: auto; padding: 2px; }
+  .partlist .pgroup { width: 100%; margin: 4px 0 0; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .partlist .pgroup:first-child { margin-top: 0; }
+  .partlist .pchip { display: inline-flex; align-items: stretch; border-radius: 999px; background: var(--surface-2); }
+  body .tlbar .partlist .pchip button { min-height: 26px; padding: 0 9px; border-radius: 999px; font-size: .78rem; font-weight: 500; color: var(--text); background: transparent; }
+  body .tlbar .partlist .pchip button[aria-checked="true"] { background: var(--tally); color: #fff; font-weight: 700; }
+  body .tlbar .partlist .pchip button.prm { padding: 0 7px 0 2px; color: var(--muted); }
+  .partlist .pchip small { margin-left: 5px; opacity: .75; font-size: .68rem; }
   .takebox .songrow > span { flex: 1; }
   .takebox .songrow > label, .takebox .songrow > span { white-space: nowrap; }
   .takemeter { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
@@ -1109,9 +1119,13 @@
   <details class="addmenu recmenu" id="takeMenu" data-mode="edit">
     <summary class="btn" id="takeSum" title="Record a take over the edit: guitar, then voice, then harmonica, each while you hear the others">● Record</summary>
     <div class="menu songbox takebox" role="group" aria-label="Record a take">
-      <div class="songrow">
-        <label for="takePart">Part</label>
-        <input id="takePart" list="takeParts" value="Guitar" maxlength="40" autocomplete="off"><datalist id="takeParts"></datalist>
+      <div class="partpick">
+        <div class="songrow"><span id="takePartLbl">Part</span><b id="takePartNow" aria-live="polite"></b></div>
+        <div class="partlist" id="takePartList" role="radiogroup" aria-labelledby="takePartLbl"></div>
+        <form class="songrow" id="takePartAdd">
+          <input id="takePartNew" placeholder="Type a part of your own…" maxlength="40" autocomplete="off" aria-label="A part of your own, to add">
+          <button type="submit">Add</button>
+        </form>
       </div>
       <div class="songrow">
         <label for="takeInput">Microphone</label>

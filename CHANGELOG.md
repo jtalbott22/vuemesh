@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.102.0 — TVs find the studio by themselves
+**Deploy:** `./aws/deploy.sh` (the API too, not only the site). It builds on 0.101.0.
+
+**No code to type on the TV.** `/tv` and the Apple TV app list the studios open on their own network as tiles above the code box: pick one, and the studio asks you to **Accept** it under TV screens, as before. Once it's accepted, the TV keeps the event's code and reconnects with it. On the Apple TV the screen goes compact to fit the list, and a studio that appears takes focus.
+
+**How the TV knows what's on its network.** A web page can't announce itself on a network, so the server matches a TV with a studio by where they come from: the same public internet address, or the same IPv6 /64. The list never shows an event's code or name, only when each studio started and its shape, since one address isn't always one place. Each studio is listed with a token that joins only as a TV, and the TV still needs Accept. A studio lists itself while it's open and comes off the list when it closes, three minutes later at most. **TVs on this network can find this studio**, under TV screens, turns this off. The server keeps no address: only a mark made from it with that day's random salt, deleted after two days (on the Privacy page).
+
+**The Apple TV app** now has its icon (the mesh mark, in layers that move as you browse) and Top Shelf pictures. It also joins an event whose name stays on the studio's computer, and plays the program's sound without asking tvOS for the microphone, which had closed the app.
+
+**Record in Edit: parts to choose from.** The part for a take is picked from a list: the song's parts (with how many takes each has), then yours, then over thirty common ones. Type one of your own (a kazoo, a choir) and press Add, and it's kept in this browser until you take it off with × (with the microphone, in `vm_overdub`).
+
 ## 0.101.0 — a green screen, and a background that stays on the wall
 **Deploy:** `./aws/deploy.sh` (site only). It builds on 0.100.0.
 
