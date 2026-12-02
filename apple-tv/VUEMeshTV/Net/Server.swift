@@ -28,7 +28,7 @@ struct Server {
 
     struct Event: Decodable {
         let id: String
-        let title: String
+        let title: String? // (the server never has the name: the studio sends it once paired)
         let orientation: String?
         let live: Bool?
     }

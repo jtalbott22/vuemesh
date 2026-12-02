@@ -123,11 +123,11 @@ final class DisplayClient: ObservableObject {
             let ev = try await server.event(code)
             self.server = server
             eventId = code
-            title = ev.title
+            title = ev.title ?? ""
             UserDefaults.standard.set(code, forKey: "lastEvent")
         } catch TVError.noEvent {
             codeError = true
-            message = "No event with that code. Check it on the studio or a beacon."
+            message = "No event \(code) on \(URL(string: serverBase)?.host ?? serverBase). Check the code, or the server under This screen."
             phase = .join
             return
         } catch {

@@ -55,3 +55,7 @@ vuemesh-showlog-*.json
 # info@ mail: the SMTP login made by aws/mail/deploy.sh
 aws/mail/.smtp-credentials
 *.har
+
+# Apple TV: xcodegen makes the project; xcodebuild -derivedDataPath build
+apple-tv/VUEMeshTV.xcodeproj/
+apple-tv/build/
