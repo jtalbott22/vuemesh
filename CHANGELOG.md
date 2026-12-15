@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.103.0 — the TV page on any digital sign
+**Deploy:** `./aws/deploy.sh` (CloudFront settings, the API and the site). It builds on 0.102.0.
+
+**Rise Vision and other signage players can show `/tv` now.** The page told browsers any site could frame it (`frame-ancestors *`), but that only counts web pages: a player that shows its frame from a page of its own (`file://`, or an app's) was refused, and the frame stayed blank. `/tv`, `/kiosk` and `/studio` now say nothing about frames, so anything may show them. Every other page still refuses to be framed by another site.
+
+**On a sign, `/tv` shows what's on by itself.** In a frame (or with `?kiosk=1` in a tab; `?kiosk=0` turns it off), there are no buttons, forms or pointer, since nobody is there to press them:
+- **`/tv?e=` a studio's code** shows that studio's program. Accept it once under TV screens in the studio; after that the sign comes straight back to the program whenever the player reloads it.
+- **`/tv` with no code** is the sign's own room: its code and QR fill the screen, and every phone (`/cam`) or computer (`/share`) that joins with the code shows on the sign, tiled, as they come and go. **`/tv?e=` that code** is the same room. Another TV's code says so, and shows the sign's own.
+- **Sound plays by itself** where the player lets a page play sound (`?sound=0` keeps it off). A camera's microphone stays off in a room, as on any TV, so it doesn't feed back.
+- **It keeps trying.** If the internet drops, the sign tries its code again every 30 seconds.
+
+**A TV's own code lasts while it's used.** It's kept 30 days from when the TV was last on, not 30 days from when it was made, so a code on a sign or a sticker doesn't change every month (on the Privacy page).
+
 ## 0.102.0 — TVs find the studio by themselves
 **Deploy:** `./aws/deploy.sh` (the API too, not only the site). It builds on 0.101.0.
 

@@ -440,6 +440,19 @@ ok('events expire after 30 days for the API and signaling');
   const show = await call('GET', `/events/${other.body.id}`);
   assert.ok(/publish them/.test(show.body.terms), show.body.terms);
   ok("a TV's own code: its terms say it's a TV and nothing is recorded; a show's are as before");
+
+  // its code is kept 30 days from when the TV was last on (it can go on a sticker, or be a sign's), not from when it was made
+  const t0 = clock + 20 * 86400000;
+  const made = (await store.getEvent(tv.body.id)).ttl;
+  await signal({ route: '$connect', connectionId: 'tvr1', query: { e: tv.body.id, role: 'host', peer: 'TVR', k: tv.body.hostKey } }, { store, post: async () => true, now: () => t0 });
+  const kept = (await store.getEvent(tv.body.id)).ttl;
+  assert.equal(kept, Math.floor(t0 / 1000) + 30 * 86400);
+  assert.ok(kept > made);
+  // (a show's isn't: it goes 30 days after it was made)
+  const showMade = (await store.getEvent(other.body.id)).ttl;
+  await signal({ route: '$connect', connectionId: 'shr1', query: { e: other.body.id, role: 'host', peer: 'SHR', k: other.body.hostKey } }, { store, post: async () => true, now: () => clock });
+  assert.equal((await store.getEvent(other.body.id)).ttl, showMade);
+  ok("a TV's own code: kept 30 days from when the TV was last on");
 }
 
 {

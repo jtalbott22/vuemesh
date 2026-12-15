@@ -31,6 +31,41 @@ let pingTimer = null, iceTimer = null, lastPong = 0, seq = 0;
 let lastTry = 0; // (the last hello or offer: the watchdog leaves a fresh attempt alone)
 const keyOf = (e) => localStorage.getItem('vm_tv_key_' + e) || '';
 
+// ---- on a digital sign ------------------------------------------------------------
+// Framed by a signage player (Rise Vision and the like), or with ?kiosk=1 (?kiosk=0 turns it off):
+// nobody is there to click, so the page shows only what's on, with no buttons, forms or pointer.
+// /tv?e=CODE then shows a studio's program, or this sign's own room (its code is a TV's own code:
+// whoever joins it shows here), and a sign with no code shows its own room. Sound plays where the
+// player allows it (?sound=0 keeps it off).
+const qs = new URLSearchParams(location.search);
+const framed = (() => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true; // (a parent on another site can't be looked at: framed)
+  }
+})();
+const kiosk = qs.get('kiosk') === '1' || (qs.get('kiosk') !== '0' && framed);
+document.body.classList.toggle('kiosk', kiosk);
+if (kiosk) {
+  try {
+    if (qs.get('sound') === '0') localStorage.setItem('vm_tv_sound', '0');
+    else if (qs.get('sound') === '1' || localStorage.getItem('vm_tv_sound') == null) localStorage.setItem('vm_tv_sound', '1');
+  } catch {}
+}
+// (the address keeps kiosk=1 as it changes, so a reload of a sign is still a sign)
+const here = (path) => (kiosk && qs.get('kiosk') === '1' ? path + (path.includes('?') ? '&' : '?') + 'kiosk=1' : path);
+/** This TV's own room, if it's the one with this code (tvdirect.js keeps it). */
+const ownRoom = () => {
+  try {
+    return JSON.parse(localStorage.getItem('vm_tv_direct') || 'null')?.id || '';
+  } catch {
+    return '';
+  }
+};
+let retryTimer = null;
+window.vmTvKiosk = () => ({ kiosk, framed, sound: localStorage.getItem('vm_tv_sound') }); // (tests)
+
 // ---- code entry: one cell per character ------------------------------------------
 function cells(box, n) {
   box.innerHTML = '';
@@ -121,19 +156,38 @@ async function join(code) {
     ev = await api(`events/${code}`);
     ev = { ...ev, title: showName(code) || undefined }; // (the name: the studio says it; the server never has it)
     // (a TV's own code, this one's or another's: that's for phones and computers to show on a TV)
-    if (ev?.kind === 'tv') throw Object.assign(new Error('tv'), { tv: true });
+    if (ev?.kind === 'tv') {
+      // (this TV's own room: show whoever joins it, as the landing page does)
+      if (code === ownRoom() && (kiosk || eventIdFromUrl() === code)) {
+        localStorage.removeItem('vm_tv_event');
+        history.replaceState(null, '', here(`/tv?e=${code}`));
+        show('joinView');
+        return startListening();
+      }
+      throw Object.assign(new Error('tv'), { tv: true });
+    }
     tvSound.setMeta(ev?.title || code, 'Live program');
   } catch (e) {
     $('#eventCells').classList.add('bad');
-    $('#joinErr').textContent = e.tv ? 'That’s a TV’s code, for phones and computers to show on a TV. Here, enter the code from the studio.' : 'No event with that code. Check it on the studio or a QR Beacon.';
+    $('#joinErr').textContent = e.tv
+      ? kiosk
+        ? `${code} is another TV’s code. This sign has a code of its own: it’s here, for phones and computers to show on this sign.`
+        : 'That’s a TV’s code, for phones and computers to show on a TV. Here, enter the code from the studio.'
+      : e.status === 404 ? 'No event with that code. Check it on the studio or a QR Beacon.' : `Can’t reach VUEMesh (${e.message || e}).${kiosk ? ' Trying again…' : ''}`;
+    $('#kioskErr').textContent = $('#joinErr').textContent;
     localStorage.removeItem('vm_tv_event');
     show('joinView');
     startListening(); // (still listening on this TV's own code, as the landing page always is)
+    // (a sign has nobody to try again: it does, while the code in its address could still come)
+    clearTimeout(retryTimer);
+    if (kiosk && !e.tv && eventIdFromUrl() === code) retryTimer = setTimeout(() => join(code), 30000);
     return;
   }
+  $('#kioskErr').textContent = '';
+  clearTimeout(retryTimer);
   eventId = code;
   localStorage.setItem('vm_tv_event', code);
-  history.replaceState(null, '', `/tv?e=${code}`);
+  history.replaceState(null, '', here(`/tv?e=${code}`));
   connect();
 }
 
@@ -196,7 +250,7 @@ function onDisplay(m) {
       eventId = m.e;
       ev = { ...ev, id: eventId, title: showName(eventId) || undefined };
       localStorage.setItem('vm_tv_event', eventId);
-      history.replaceState(null, '', `/tv?e=${eventId}`);
+      history.replaceState(null, '', here(`/tv?e=${eventId}`));
     }
     localStorage.setItem('vm_tv_key_' + eventId, m.key);
     if (m.title) ev = { ...ev, title: m.title };
@@ -633,7 +687,7 @@ function leave() {
   sock = null;
   host = null;
   localStorage.removeItem('vm_tv_event');
-  history.replaceState(null, '', '/tv');
+  history.replaceState(null, '', here(ownRoom() && kiosk && eventIdFromUrl() === ownRoom() ? `/tv?e=${ownRoom()}` : '/tv'));
   eventCode.clear();
   show('joinView');
   eventCode.inputs[0].focus();
@@ -687,7 +741,7 @@ function landing() {
   if (sock) return; // (showing a studio's event: that carries on)
   history.replaceState(null, '', '/tv');
   show('joinView');
-  if (!document.activeElement?.closest?.('#joinForm')) eventCode.inputs[0].focus();
+  if (!kiosk && !document.activeElement?.closest?.('#joinForm')) eventCode.inputs[0].focus();
 }
 const startListening = () => (listen({ onLanding: landing }), startNearby());
 
@@ -728,6 +782,6 @@ if (start) {
   join(start);
 } else {
   show('joinView');
-  eventCode.inputs[0].focus();
+  if (!kiosk) eventCode.inputs[0].focus();
   startListening();
 }

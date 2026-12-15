@@ -98,6 +98,15 @@
   .ctl button { background: #18191de6; border: 0; border-radius: .45em; padding: .45em 1em; cursor: pointer; font: 700 .85em/1.1 var(--cond); box-shadow: inset 0 0 0 1px var(--line); }
   body.quiet .ctl { opacity: 0; }
   body.quiet { cursor: none; }
+  /* On a digital sign (tv.js, kiosk): nobody to click, so no buttons, forms or pointer; the
+     landing page is this sign's own room, its code and QR in the middle. */
+  body.kiosk, body.kiosk * { cursor: none !important; }
+  body.kiosk :is(#modes, #progCtl, .dctl, #leaveBtn, #lNew, #dHint, .vor, .landing .side:not(.direct)) { display: none !important; }
+  body.kiosk .landing .sides { grid-template-columns: minmax(0, 1fr); width: min(100%, 1100px); }
+  body.kiosk .landing .side.direct { justify-items: center; text-align: center; }
+  body.kiosk .landing .side.direct .lqr { justify-content: center; text-align: left; }
+  #kioskErr { display: none; }
+  body.kiosk #kioskErr:not(:empty) { display: block; }
   @media (prefers-reduced-motion: reduce) { .umd, .ctl { transition: none; } }
 
   /* Direct: phones and shared screens on this TV, with no studio (tvdirect.js). Tiled as they come and go. */
@@ -206,6 +215,7 @@
     <div class="side direct" aria-labelledby="lH">
       <p class="eyebrow pvw">No studio needed</p>
       <h1 id="lH">Put your camera on this TV</h1>
+      <p class="err" id="kioskErr" aria-live="polite"></p>
       <p class="say">Whoever joins shows here, side by side. Nothing is recorded.</p>
       <div class="lqr">
         <canvas id="lQr" aria-label="Scan with a phone to put its camera on this TV"></canvas>

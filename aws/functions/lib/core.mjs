@@ -515,6 +515,8 @@ export async function signal(evt, deps) {
       if (now - (meta.hostSeenAt || 0) >= LIVE_WINDOW_MS || !meta.runSince) fields.runSince = now;
       if (start || meta.confirmedAt == null) fields.confirmedAt = now;
       if (start) fields.endedAt = null;
+      // a TV's own room (its code can go on a sticker, or be a sign's): kept 30 days from when it was last on, not made
+      if (meta.kind === 'tv') fields.ttl = Math.floor(now / 1000) + EVENT_TTL_DAYS * DAY;
       if (meta.activeDay !== dayOf(now)) {
         fields.activeDay = dayOf(now);
         counts.active_events = 1;

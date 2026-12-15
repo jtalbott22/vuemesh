@@ -143,8 +143,10 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
-  # The security headers of the default, except that any site may frame the page (CSP
-  # frame-ancestors *, no X-Frame-Options): for the kiosk, studio and TV pages on digital signs.
+  # The security headers of the default, except that anything may frame the page: no X-Frame-Options
+  # and no CSP frame-ancestors, for the kiosk, studio and TV pages on digital signs. (Not even
+  # frame-ancestors *: that only matches http and https, and signage players such as Rise Vision's
+  # can show their frames from a file:// or an app's own page, which it then refuses.)
   EmbedHeaders:
     Type: AWS::CloudFront::ResponseHeadersPolicy
     Properties:
@@ -159,7 +161,6 @@ Resources:
           AccessControlMaxAgeSec: 600
           OriginOverride: true
         SecurityHeadersConfig:
-          ContentSecurityPolicy: { ContentSecurityPolicy: 'frame-ancestors *', Override: true }
           ContentTypeOptions: { Override: true }
           ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
           StrictTransportSecurity: { AccessControlMaxAgeSec: 31536000, Override: true }

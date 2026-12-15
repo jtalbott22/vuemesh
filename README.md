@@ -709,6 +709,22 @@ browser for nothing (no camera, microphone or screen): it only receives phones.
 3. **Keep it on and connected** for the show: the kiosk is the studio, so phones connect to it
    (best on the same Wi-Fi), and it sends each phone its part of the live cut.
 
+#### The TV page on a sign
+
+`/tv` in a signage player's frame (Rise Vision's Web Page, and the like) is a sign by itself: no
+buttons, forms or pointer, and sound on where the player allows it (`?sound=0` for none). In a
+browser tab, `?kiosk=1` does the same.
+
+- **A studio's program:** `https://vuemesh.com/tv?e=STUDIO` (the event's code). Accept the sign
+  once under **TV screens** in the studio; after a reload it comes straight back.
+- **A room for phones and computers:** `https://vuemesh.com/tv`. The sign makes a code of its own
+  and shows it with a QR; whoever joins it with `/cam` or `/share` shows on the sign, tiled. The
+  code stays the same in that player (`/tv?e=` it works too) for as long as it's used.
+
+```html
+<iframe src="https://vuemesh.com/tv?e=ABC234" style="border:0;width:100vw;height:100vh" allow="autoplay; fullscreen"></iframe>
+```
+
 ### The program as a camera in video calls
 
 Stream out → **Zoom, Teams or Meet (as a camera)** sends the program through the relay (relay
