@@ -7,6 +7,8 @@
 
 **The QR on a sign's own room no longer goes missing.** After a few presentations, the room's code could show with no QR beside it. A browser short of graphics memory can throw a picture away, and the page never drew it again. It's drawn again whenever the room shows, the page comes back into view, or the browser says the picture was lost. Two copies of the sign also no longer hold the same room at once, which could confuse which one phones linked to.
 
+**A sign's code stays when the internet blinks.** If the sign couldn't check its saved code (the network not up yet as the player starts, or a server error), it made a new code, and a code on a sticker or a poster stopped working. Now only a code the server says is gone (unused for 30 days) is replaced. Otherwise the sign says it can't reach VUEMesh and tries again every 15 seconds with the same code.
+
 **Also:** a sign's address keeps its room's code and `kiosk=1` when the last phone leaves, so a reload is still the same sign.
 
 ## 0.103.0 — the TV page on any digital sign

@@ -41,7 +41,11 @@ const camSoundOn = () => {
 
 const tvName = () => (localStorage.getItem('vm_tv_name') || 'TV screen').slice(0, 60);
 
-/** This TV's own event: the one it had, if it's still there, else a new one. */
+/**
+ * This TV's own event: the one it had, if it's still there, else a new one. Only the server saying
+ * it's gone makes a new one: a network that isn't up yet, or a server error, throws (listen() tries
+ * again), so the code on a sign or a sticker doesn't change because the internet blinked.
+ */
 async function ownEvent(fresh) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch {}
@@ -49,7 +53,9 @@ async function ownEvent(fresh) {
     try {
       const e = await api(`events/${saved.id}`);
       if (e?.kind === 'tv') return { ...e, title: tvName(), hostKey: saved.hostKey };
-    } catch {} // (gone: a new one)
+    } catch (e) {
+      if (e.status !== 404) throw e; // (gone, 404: a new one, below)
+    }
   }
   // (the TV's name stays on the TV: it tells the phones over their own links, and the join QR
   // carries it after the #; the server never has it)

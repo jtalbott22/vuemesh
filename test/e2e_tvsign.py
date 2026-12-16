@@ -4,7 +4,8 @@
 # accepts it, its sound on where the player allows; /tv with no code shows the sign's own room, its
 # code and QR, and whoever joins it shows there; /tv?e=<that code> after a reload is the same room;
 # another TV's code says so. A tab at /tv is as it was. Out of sight (the player has moved on), a
-# sign lets everything go after 3 s, and picks up again once it's shown.
+# sign lets everything go after 3 s, and picks up again once it's shown. A lookup that fails
+# (no network yet) keeps the sign's code: only one the server says is gone is made again.
 # Run: node dev/server.mjs &  then  python3 test/e2e_tvsign.py
 import os, time
 from playwright.sync_api import sync_playwright
@@ -140,6 +141,17 @@ with sync_playwright() as p:
     pre.close()
     step('a sign the player loads early, out of sight, starts nothing (the one in front keeps the room)')
     assert tv.evaluate("window.vmTvDirect().listening")
+
+    # the internet not up yet as the sign starts: the code stays, it's not a new one
+    blocked = f'**/events/{room}'
+    rx.route(blocked, lambda r: r.abort())
+    pg, tvb = sign(rx, '/tv')
+    wait(tvb, "/Couldn.t get a code/.test(document.querySelector('#lSay').textContent)", 'the lookup failing said so', 20)
+    rx.unroute(blocked)
+    same = wait(tvb, "window.vmTvDirect?.().listening && window.vmTvDirect().code", 'the room once the lookup works', 40)
+    assert same == room, (same, room)
+    pg.close()
+    step(f'the lookup failing (no network yet): no new code; it tries again and keeps {room}')
 
     # 3. another TV's code
     ox = b.new_context(viewport={'width': 1280, 'height': 720})
