@@ -79,6 +79,7 @@ export function listen(o = {}) {
     }
     await lanBase();
     drawJoin();
+    if (!wanted) return; // (stopped meanwhile: a studio's event, or the sign went out of sight)
     connect();
   })().finally(() => (starting = null));
   return starting;
@@ -161,6 +162,13 @@ function say(text, bad) {
   $('#lSay').textContent = text || '';
   $('#lSay').classList.toggle('err', !!bad);
 }
+/** The join card again: a browser can throw a canvas's picture away (short of graphics memory,
+ * or a page kept behind others on a sign), and doesn't draw it back by itself. */
+export function redrawJoin() {
+  if (ev) drawJoin();
+}
+for (const c of ['#lQr', '#dQr']) $(c)?.addEventListener('contextrestored', redrawJoin);
+document.addEventListener('visibilitychange', () => !document.hidden && redrawJoin());
 function drawJoin() {
   const camUrl = withShowName(`${base}/cam?e=${ev.id}`, ev.title);
   for (const c of ['#lQr', '#dQr']) drawQR($(c), camUrl, { size: 560, dark: '#000000', ecl: 'M' });

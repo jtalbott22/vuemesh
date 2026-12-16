@@ -11,7 +11,7 @@
 import { api, meshSocket, ICE, eventIdFromUrl, now, drawQR, timecodeUrl, fmtClock, fmtDur, esc, showName } from '/js/vm.js';
 import { pathOf, countRoute } from '/js/rtc.js';
 import { ProgramSound } from '/js/progsound.js';
-import { listen, stopListening } from '/js/tvdirect.js';
+import { listen, stopListening, redrawJoin } from '/js/tvdirect.js';
 
 const $ = (s) => document.querySelector(s);
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -154,6 +154,7 @@ async function join(code) {
   $('#joinErr').textContent = '';
   try {
     ev = await api(`events/${code}`);
+    if (away) return; // (out of sight meanwhile: it's looked up again when it's back)
     ev = { ...ev, title: showName(code) || undefined }; // (the name: the studio says it; the server never has it)
     // (a TV's own code, this one's or another's: that's for phones and computers to show on a TV)
     if (ev?.kind === 'tv') {
@@ -180,7 +181,7 @@ async function join(code) {
     startListening(); // (still listening on this TV's own code, as the landing page always is)
     // (a sign has nobody to try again: it does, while the code in its address could still come)
     clearTimeout(retryTimer);
-    if (kiosk && !e.tv && eventIdFromUrl() === code) retryTimer = setTimeout(() => join(code), 30000);
+    if (kiosk && !e.tv && eventIdFromUrl() === code) retryTimer = setTimeout(() => !away && join(code), 30000);
     return;
   }
   $('#kioskErr').textContent = '';
@@ -277,7 +278,7 @@ let beat = Date.now();
 async function keepJoined(why) {
   const slept = Date.now() - beat > 10_000;
   beat = Date.now();
-  if (!eventId || !host) return;
+  if (away || !eventId || !host) return;
   if (slept && (linked || pc)) {
     // (a phone in a pocket, playing the sound: its clock was only held back, and the picture and
     // sound are still coming; carry on. A computer that really slept gets nothing: start again.)
@@ -739,8 +740,10 @@ for (const t of ['pointermove', 'keydown']) addEventListener(t, quietSoon);
 // listening. When the last phone or screen leaves the tiles, it's the landing page again.
 function landing() {
   if (sock) return; // (showing a studio's event: that carries on)
-  history.replaceState(null, '', '/tv');
+  // (a sign keeps its own room's code and kiosk=1 in its address, so a reload is the same sign)
+  history.replaceState(null, '', here(ownRoom() && kiosk && eventIdFromUrl() === ownRoom() ? `/tv?e=${ownRoom()}` : '/tv'));
   show('joinView');
+  redrawJoin(); // (a QR the browser threw away while the page was behind others: drawn again)
   if (!kiosk && !document.activeElement?.closest?.('#joinForm')) eventCode.inputs[0].focus();
 }
 const startListening = () => (listen({ onLanding: landing }), startNearby());
@@ -776,12 +779,95 @@ $('#nearBtns').addEventListener('click', (e) => {
 });
 
 // ---- start: an event in the address, or the last one, or the landing page (listening) ----
-const start = eventIdFromUrl() || localStorage.getItem('vm_tv_event') || '';
-if (start) {
-  eventCode.set(start);
-  join(start);
-} else {
-  show('joinView');
-  if (!kiosk) eventCode.inputs[0].focus();
-  startListening();
+function begin() {
+  const start = eventIdFromUrl() || localStorage.getItem('vm_tv_event') || '';
+  if (start) {
+    eventCode.set(start);
+    join(start);
+  } else {
+    show('joinView');
+    if (!kiosk) eventCode.inputs[0].focus();
+    startListening();
+  }
+}
+
+// ---- a sign whose player has moved on ------------------------------------------------
+// A signage player (Rise Vision and the like) can keep this page running behind whatever it shows
+// next: hidden, off screen, shrunk to nothing, see-through or covered. Out of sight for 3 s, the
+// page lets everything go (the program's link and sound, phones on this sign's own room, a
+// recording playing, the screen kept awake, the studios-nearby list), so the page in front gets
+// the memory, the network and the video decoder; and it picks up again as it was the moment it's
+// shown. A page the player loads early, out of sight, doesn't start until it's shown.
+// Only on a sign (?away=0 keeps it running regardless).
+//
+// (Hidden, off screen or no size: the frame's own intersection. See-through or covered: Chrome's
+// visibility, which a scaled frame also fails, and players scale theirs; so that only counts in a
+// frame that has once been fully visible.)
+const AWAY_MS = 3000;
+const watchAway = kiosk && qs.get('away') !== '0';
+const seen = { box: true, clear: true, everClear: false, page: !document.hidden };
+let away = false, awayTimer = null, begun = false;
+const onScreen = () => seen.box && seen.page && (!seen.everClear || seen.clear);
+function seenNow() {
+  if (!watchAway) return;
+  clearTimeout(awayTimer);
+  if (!begun) return; // (the first answer starts it: below)
+  if (onScreen()) comeBack();
+  else if (!away) awayTimer = setTimeout(goAway, AWAY_MS);
+}
+function goAway() {
+  if (away) return;
+  away = true;
+  document.body.classList.add('away');
+  clearTimeout(retryTimer);
+  stopNearby();
+  stopListening(); // (everyone off this sign's own room: they link again when it's back)
+  drop();
+  tvSound.stop();
+  sock?.close();
+  sock = null;
+  host = null;
+  const out = $('#out');
+  out.pause();
+  out.srcObject = null;
+  $('#clip').pause();
+  cancelAnimationFrame(beaconRaf);
+  beaconRaf = 0;
+  mode = 'idle';
+  stayAwake(false);
+}
+function comeBack() {
+  if (!away) return;
+  away = false;
+  document.body.classList.remove('away');
+  begin(); // (the studio knows this screen by its key: straight back to the program, no Accept)
+}
+window.vmTvAway = () => ({ away, watching: watchAway, ...seen }); // (tests)
+
+if (!watchAway) begin();
+else {
+  const first = () => {
+    if (begun) return;
+    begun = true;
+    if (onScreen()) begin();
+    else away = true; // (loaded out of sight: nothing started until it's shown)
+    document.body.classList.toggle('away', away);
+  };
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((es) => {
+      const e = es[es.length - 1];
+      seen.box = e.isIntersecting && e.intersectionRatio > 0;
+      if (typeof e.isVisible === 'boolean') {
+        if (e.isVisible) seen.everClear = true;
+        seen.clear = e.isVisible;
+      }
+      first();
+      seenNow();
+    }, { threshold: [0, 0.01], trackVisibility: true, delay: 500 }).observe(document.documentElement);
+  }
+  setTimeout(first, 1500); // (no answer from the browser: start anyway)
+  document.addEventListener('visibilitychange', () => {
+    seen.page = !document.hidden;
+    seenNow();
+  });
 }

@@ -720,6 +720,10 @@ browser tab, `?kiosk=1` does the same.
 - **A room for phones and computers:** `https://vuemesh.com/tv`. The sign makes a code of its own
   and shows it with a QR; whoever joins it with `/cam` or `/share` shows on the sign, tiled. The
   code stays the same in that player (`/tv?e=` it works too) for as long as it's used.
+- **In a rotation:** while the player shows something else (the frame hidden, off screen,
+  see-through or covered for 3 s), the sign lets go of the program, its sound and any phones,
+  so the page in front has the memory and decoder; shown again, it picks up where it was.
+  `?away=0` keeps it running.
 
 ```html
 <iframe src="https://vuemesh.com/tv?e=ABC234" style="border:0;width:100vw;height:100vh" allow="autoplay; fullscreen"></iframe>

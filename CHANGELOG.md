@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.104.0 — a sign steps aside when the player moves on
+**Deploy:** the site only (`./aws/deploy.sh` does it). It builds on 0.103.0.
+
+**`/tv` on a sign lets go when it's out of sight.** Rise Vision and other players can keep a page running behind the next thing they show. The page kept the program playing, its sound and picture coming in, phones linked to its room, and the screen kept awake, using memory, network and the video decoder the page in front needs. Now, out of sight for 3 seconds, the sign lets all of it go: hidden, moved off screen, shrunk to nothing, made see-through or covered. Shown again, it picks up where it was: a studio's program comes straight back with no second Accept, and phones on its room link again by themselves. A page the player loads early, out of sight, starts nothing until it's shown. A blink shorter than 3 seconds changes nothing. `?away=0` keeps a sign running regardless.
+
+**The QR on a sign's own room no longer goes missing.** After a few presentations, the room's code could show with no QR beside it. A browser short of graphics memory can throw a picture away, and the page never drew it again. It's drawn again whenever the room shows, the page comes back into view, or the browser says the picture was lost. Two copies of the sign also no longer hold the same room at once, which could confuse which one phones linked to.
+
+**Also:** a sign's address keeps its room's code and `kiosk=1` when the last phone leaves, so a reload is still the same sign.
+
 ## 0.103.0 — the TV page on any digital sign
 **Deploy:** `./aws/deploy.sh` (CloudFront settings, the API and the site). It builds on 0.102.0.
 
