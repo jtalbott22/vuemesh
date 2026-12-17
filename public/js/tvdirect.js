@@ -21,7 +21,7 @@
 // Sound: one at a time. A shared screen's plays (the spotlit one, else the first that has sound).
 // Cameras' sound stays off unless turned on: a phone's microphone in the same room as the TV's
 // speakers feeds back. With it on, the spotlit camera's sound plays.
-import { api, meshSocket, drawQR, withShowName } from '/js/vm.js';
+import { api, meshSocket, drawQR, withShowName, relayAsHost } from '/js/vm.js';
 import { HostHub } from '/js/rtc.js';
 
 const $ = (s) => document.querySelector(s);
@@ -41,7 +41,11 @@ const camSoundOn = () => {
 
 const tvName = () => (localStorage.getItem('vm_tv_name') || 'TV screen').slice(0, 60);
 
-/** This TV's own event: the one it had, if it's still there, else a new one. */
+/**
+ * This TV's own event: the one it had, if it's still there, else a new one. Only the server saying
+ * it's gone makes a new one: a network that isn't up yet, or a server error, throws (listen() tries
+ * again), so the code on a sign or a sticker doesn't change because the internet blinked.
+ */
 async function ownEvent(fresh) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch {}
@@ -49,7 +53,9 @@ async function ownEvent(fresh) {
     try {
       const e = await api(`events/${saved.id}`);
       if (e?.kind === 'tv') return { ...e, title: tvName(), hostKey: saved.hostKey };
-    } catch {} // (gone: a new one)
+    } catch (e) {
+      if (e.status !== 404) throw e; // (gone, 404: a new one, below)
+    }
   }
   // (the TV's name stays on the TV: it tells the phones over their own links, and the join QR
   // carries it after the #; the server never has it)
@@ -77,8 +83,10 @@ export function listen(o = {}) {
       setTimeout(() => wanted && !sock && listen(), 15000); // (it tries again by itself)
       return;
     }
+    await relayAsHost(ev.id, ev.hostKey); // (in a signage player's frame, only its key gets it the relay)
     await lanBase();
     drawJoin();
+    if (!wanted) return; // (stopped meanwhile: a studio's event, or the sign went out of sight)
     connect();
   })().finally(() => (starting = null));
   return starting;
@@ -161,6 +169,13 @@ function say(text, bad) {
   $('#lSay').textContent = text || '';
   $('#lSay').classList.toggle('err', !!bad);
 }
+/** The join card again: a browser can throw a canvas's picture away (short of graphics memory,
+ * or a page kept behind others on a sign), and doesn't draw it back by itself. */
+export function redrawJoin() {
+  if (ev) drawJoin();
+}
+for (const c of ['#lQr', '#dQr']) $(c)?.addEventListener('contextrestored', redrawJoin);
+document.addEventListener('visibilitychange', () => !document.hidden && redrawJoin());
 function drawJoin() {
   const camUrl = withShowName(`${base}/cam?e=${ev.id}`, ev.title);
   for (const c of ['#lQr', '#dQr']) drawQR($(c), camUrl, { size: 560, dark: '#000000', ecl: 'M' });

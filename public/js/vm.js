@@ -24,17 +24,43 @@ const WS = CFG.ws || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${locat
 // office network) then connect through it, its media still encrypted end to end. On the local
 // network nothing changes: a direct path always wins over the relay. ICE is filled in place, so
 // every new connection gets what's there; iceReady waits (up to 2 s) for the first password.
+//
+// None given (the network not up yet as a sign starts, or a signage player's frame, which hides
+// that the page is this site's), it asks again: soon, then less often. A show's host also sends its
+// code and key (relayAsHost), which the API takes wherever the page is.
 export const ICE = [...(CFG.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }])];
 const BASE_ICE = ICE.length;
+let turnTimer = null, turnWait = 15000, turnHost = null;
+const hasTurn = () => ICE.length > BASE_ICE;
 async function fetchTurn() {
+  clearTimeout(turnTimer);
+  let ttl = 0;
   try {
-    const r = await fetch(API + '/ice', { cache: 'no-store' });
-    const { iceServers = [], ttl = 0 } = r.ok ? await r.json() : {};
-    if (iceServers.length) ICE.splice(BASE_ICE, ICE.length - BASE_ICE, ...iceServers);
-    if (ttl) setTimeout(fetchTurn, (ttl / 2) * 1000); // (a fresh one long before it runs out)
-  } catch {} // (offline, or a local show: STUN, or nothing, is enough there)
+    const q = turnHost ? `?e=${encodeURIComponent(turnHost.id)}` : '';
+    const r = await fetch(API + '/ice' + q, { cache: 'no-store', headers: turnHost ? { 'X-Host-Key': turnHost.key } : {} });
+    const got = r.ok ? await r.json() : {};
+    if (got.iceServers?.length) ICE.splice(BASE_ICE, ICE.length - BASE_ICE, ...got.iceServers);
+    ttl = got.iceServers?.length ? got.ttl || 0 : 0;
+  } catch {} // (offline, or a local show: STUN, or nothing, is enough there; asked again below)
+  clearTimeout(turnTimer); // (two asking at once: one timer)
+  if (ttl) {
+    turnWait = 15000;
+    turnTimer = setTimeout(fetchTurn, (ttl / 2) * 1000); // (a fresh one long before it runs out)
+  } else if (!hasTurn()) {
+    turnTimer = setTimeout(fetchTurn, turnWait);
+    turnWait = Math.min(turnWait * 2, 10 * 60 * 1000);
+  }
 }
 export const iceReady = CFG.turn ? Promise.race([fetchTurn(), new Promise((r) => setTimeout(r, 2000))]) : Promise.resolve();
+
+/** A show's host: asks for the relay's password with its code and key, if it has none yet (at most 2 s). */
+export function relayAsHost(eventId, key) {
+  if (!CFG.turn || !eventId || !key) return Promise.resolve();
+  turnHost = { id: eventId, key }; // (kept: a fresh password is asked for with it too)
+  if (hasTurn()) return Promise.resolve();
+  turnWait = 15000;
+  return Promise.race([fetchTurn(), new Promise((r) => setTimeout(r, 2000))]);
+}
 
 // The app kept on this device (sw.js): opened again with no internet, it still works, and can join
 // a show by QR code. (Online nothing changes: everything still comes from the network.)
@@ -325,6 +351,7 @@ export function toast(msg, ms = 2600) {
 /** @param o.pingMs how often it checks the server still answers (a call: often, to come back fast after a network change) */
 /** @param o.start a person opened this (a studio): said on its first connection, and after resume(), not on reconnects @param o.busy what a studio says with each ping: whether it's recording or streaming */
 export function meshSocket({ eventId, role, name = '', cid = '', hostKey = '', onPeers, onSignal, onMessage, onWaiting, query = () => ({}), pingMs = 0, url = WS, peer = crypto.randomUUID().replace(/-/g, '').slice(0, 16), start = false, busy = null }) {
+  if (role === 'host' && hostKey) relayAsHost(eventId, hostKey); // (the relay, wherever this page is)
   let ws;
   let closed = false, paused = false, starting = start;
   let delay = 1000;

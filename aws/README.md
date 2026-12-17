@@ -74,7 +74,7 @@ Everything expires 30 days after an event is created. The API treats an expired 
 
 ## Showing VUEMesh on a digital sign
 
-Signage players (Rise Vision and the like) show a web page in a frame. Only `/kiosk`, `/studio` and `/tv` allow that: they get the stack's `EmbedHeaders` policy (`Content-Security-Policy: frame-ancestors *`). Every other page keeps CloudFront's managed security headers, which refuse framing by other sites. To let another page be framed, add a cache behaviour for its path in `template.yaml`.
+Signage players (Rise Vision and the like) show a web page in a frame. Only `/kiosk`, `/studio` and `/tv` allow that: they get the stack's `EmbedHeaders` policy, which has no `X-Frame-Options` and no `frame-ancestors`, so anything may frame them. (Not `frame-ancestors *`: that matches only http and https pages, and players such as Rise Vision's can show their frame from a `file://` or an app's own page.) Every other page keeps CloudFront's managed security headers, which refuse framing by other sites. To let another page be framed, add a cache behaviour for its path in `template.yaml`.
 
 ## Local shows' addresses (vuemesh-local.mjs)
 

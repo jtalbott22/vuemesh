@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.105.0 — a sign gets the relay
+**Deploy:** `./aws/deploy.sh` (the API too, not only the site). It builds on 0.104.0.
+
+**A screen shared to a TV on a sign connects across a network.** A TV showing `/tv` in Rise Vision (and other signage players) never got a password for the site's relay: the player's frame hides that the page is this site's, and the API only gives passwords to this site's pages. On a network where two computers can't reach each other directly (different parts of a campus or office network), a screen shared to the TV then waited and timed out. Now a show's host asks with its code and key, and the API gives it a password wherever its page is; a wrong key or code gets none. A TV's own room waits up to 2 seconds for it before it listens, so the first screen to join can use it.
+
+**A page with no relay password asks again.** It asked once, and a sign that started before its network was up stayed without the relay until it was reloaded. Now it asks again after 15 seconds, then less often (up to every 10 minutes), until it has one.
+
+## 0.104.0 — a sign steps aside when the player moves on
+**Deploy:** the site only (`./aws/deploy.sh` does it). It builds on 0.103.0.
+
+**`/tv` on a sign lets go when it's out of sight.** Rise Vision and other players can keep a page running behind the next thing they show. The page kept the program playing, its sound and picture coming in, phones linked to its room, and the screen kept awake, using memory, network and the video decoder the page in front needs. Now, out of sight for 3 seconds, the sign lets all of it go: hidden, moved off screen, shrunk to nothing, made see-through or covered. Shown again, it picks up where it was: a studio's program comes straight back with no second Accept, and phones on its room link again by themselves. A page the player loads early, out of sight, starts nothing until it's shown. A blink shorter than 3 seconds changes nothing. `?away=0` keeps a sign running regardless.
+
+**The QR on a sign's own room no longer goes missing.** After a few presentations, the room's code could show with no QR beside it. A browser short of graphics memory can throw a picture away, and the page never drew it again. It's drawn again whenever the room shows, the page comes back into view, or the browser says the picture was lost. Two copies of the sign also no longer hold the same room at once, which could confuse which one phones linked to.
+
+**A sign's code stays when the internet blinks.** If the sign couldn't check its saved code (the network not up yet as the player starts, or a server error), it made a new code, and a code on a sticker or a poster stopped working. Now only a code the server says is gone (unused for 30 days) is replaced. Otherwise the sign says it can't reach VUEMesh and tries again every 15 seconds with the same code.
+
+**Also:** a sign's address keeps its room's code and `kiosk=1` when the last phone leaves, so a reload is still the same sign.
+
+## 0.103.0 — the TV page on any digital sign
+**Deploy:** `./aws/deploy.sh` (CloudFront settings, the API and the site). It builds on 0.102.0.
+
+**Rise Vision and other signage players can show `/tv` now.** The page told browsers any site could frame it (`frame-ancestors *`), but that only counts web pages: a player that shows its frame from a page of its own (`file://`, or an app's) was refused, and the frame stayed blank. `/tv`, `/kiosk` and `/studio` now say nothing about frames, so anything may show them. Every other page still refuses to be framed by another site.
+
+**On a sign, `/tv` shows what's on by itself.** In a frame (or with `?kiosk=1` in a tab; `?kiosk=0` turns it off), there are no buttons, forms or pointer, since nobody is there to press them:
+- **`/tv?e=` a studio's code** shows that studio's program. Accept it once under TV screens in the studio; after that the sign comes straight back to the program whenever the player reloads it.
+- **`/tv` with no code** is the sign's own room: its code and QR fill the screen, and every phone (`/cam`) or computer (`/share`) that joins with the code shows on the sign, tiled, as they come and go. **`/tv?e=` that code** is the same room. Another TV's code says so, and shows the sign's own.
+- **Sound plays by itself** where the player lets a page play sound (`?sound=0` keeps it off). A camera's microphone stays off in a room, as on any TV, so it doesn't feed back.
+- **It keeps trying.** If the internet drops, the sign tries its code again every 30 seconds.
+
+**A TV's own code lasts while it's used.** It's kept 30 days from when the TV was last on, not 30 days from when it was made, so a code on a sign or a sticker doesn't change every month (on the Privacy page).
+
 ## 0.102.0 — TVs find the studio by themselves
 **Deploy:** `./aws/deploy.sh` (the API too, not only the site). It builds on 0.101.0.
 

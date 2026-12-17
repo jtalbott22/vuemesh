@@ -239,7 +239,8 @@ network the local address wins. Across the internet most devices connect straigh
 routers; the few that can't (a phone on mobile data behind its carrier, a strict office or hotel
 network) fall back to our **TURN** relay, which passes their media on still encrypted end to end,
 so it can't read it. STUN and TURN are one small server (`aws/stun`), the relay only for devices
-with a short-lived password from the API. Each browser counts how its connections went (same
+with a short-lived password from the API: for this site's pages, or for a show's host that gives
+its code and key (a sign in a signage player's frame, which hides whose page it is). Each browser counts how its connections went (same
 network, direct, or relayed), and the server reports its own counts every minute (relays, data,
 what it turned away), so Admin → Servers shows how much the relay is needed, with no addresses kept.
 The relay may be switched off at any time, from Admin or by itself once the month's data allowance
@@ -708,6 +709,26 @@ browser for nothing (no camera, microphone or screen): it only receives phones.
    (Add `allow="screen-wake-lock"` if the sign's page permits it, to keep the screen awake.)
 3. **Keep it on and connected** for the show: the kiosk is the studio, so phones connect to it
    (best on the same Wi-Fi), and it sends each phone its part of the live cut.
+
+#### The TV page on a sign
+
+`/tv` in a signage player's frame (Rise Vision's Web Page, and the like) is a sign by itself: no
+buttons, forms or pointer, and sound on where the player allows it (`?sound=0` for none). In a
+browser tab, `?kiosk=1` does the same.
+
+- **A studio's program:** `https://vuemesh.com/tv?e=STUDIO` (the event's code). Accept the sign
+  once under **TV screens** in the studio; after a reload it comes straight back.
+- **A room for phones and computers:** `https://vuemesh.com/tv`. The sign makes a code of its own
+  and shows it with a QR; whoever joins it with `/cam` or `/share` shows on the sign, tiled. The
+  code stays the same in that player (`/tv?e=` it works too) for as long as it's used.
+- **In a rotation:** while the player shows something else (the frame hidden, off screen,
+  see-through or covered for 3 s), the sign lets go of the program, its sound and any phones,
+  so the page in front has the memory and decoder; shown again, it picks up where it was.
+  `?away=0` keeps it running.
+
+```html
+<iframe src="https://vuemesh.com/tv?e=ABC234" style="border:0;width:100vw;height:100vh" allow="autoplay; fullscreen"></iframe>
+```
 
 ### The program as a camera in video calls
 

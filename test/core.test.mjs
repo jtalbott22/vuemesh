@@ -440,6 +440,19 @@ ok('events expire after 30 days for the API and signaling');
   const show = await call('GET', `/events/${other.body.id}`);
   assert.ok(/publish them/.test(show.body.terms), show.body.terms);
   ok("a TV's own code: its terms say it's a TV and nothing is recorded; a show's are as before");
+
+  // its code is kept 30 days from when the TV was last on (it can go on a sticker, or be a sign's), not from when it was made
+  const t0 = clock + 20 * 86400000;
+  const made = (await store.getEvent(tv.body.id)).ttl;
+  await signal({ route: '$connect', connectionId: 'tvr1', query: { e: tv.body.id, role: 'host', peer: 'TVR', k: tv.body.hostKey } }, { store, post: async () => true, now: () => t0 });
+  const kept = (await store.getEvent(tv.body.id)).ttl;
+  assert.equal(kept, Math.floor(t0 / 1000) + 30 * 86400);
+  assert.ok(kept > made);
+  // (a show's isn't: it goes 30 days after it was made)
+  const showMade = (await store.getEvent(other.body.id)).ttl;
+  await signal({ route: '$connect', connectionId: 'shr1', query: { e: other.body.id, role: 'host', peer: 'SHR', k: other.body.hostKey } }, { store, post: async () => true, now: () => clock });
+  assert.equal((await store.getEvent(other.body.id)).ttl, showMade);
+  ok("a TV's own code: kept 30 days from when the TV was last on");
 }
 
 {
@@ -465,6 +478,16 @@ ok('events expire after 30 days for the API and signaling');
   assert.equal((await ask({})).body.why, 'only for this site');
   assert.equal((await ask({ origin: 'https://www.cdn.example' })).body.iceServers.length, 1, 'www. is this site too');
   ok("TURN passwords: only for this site's pages, not another site's or a script without an origin");
+
+  // a show's host, wherever its page is (a signage player's frame hides the origin): its code and key
+  const made = await call('POST', '/api/events', { kind: 'tv' });
+  const asHost = (e, k, origin = 'null') => api({ method: 'GET', path: '/api/ice', headers: { origin, 'x-host-key': k }, query: { e }, ip: '203.0.113.50' }, { ...deps, turn });
+  assert.equal((await asHost(made.body.id, made.body.hostKey)).body.iceServers.length, 1, "a framed TV with its host key gets one");
+  assert.equal((await asHost(made.body.id.toLowerCase(), made.body.hostKey, '')).body.iceServers.length, 1, 'no origin at all, the code in any case');
+  assert.equal((await asHost(made.body.id, 'not-the-key')).body.why, 'only for this site', 'a wrong key gets none');
+  assert.equal((await asHost('ZZZZZZ', made.body.hostKey)).body.iceServers.length, 0, "another show's code gets none");
+  assert.equal((await asHost('', made.body.hostKey)).body.iceServers.length, 0, 'no code gets none');
+  ok("TURN passwords: a show's host gets one with its code and key, wherever its page is; a wrong key or code gets none");
 
   // a few an hour per address, then none (another address still gets one); the next hour, again
   let given = 0;
