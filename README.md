@@ -239,7 +239,8 @@ network the local address wins. Across the internet most devices connect straigh
 routers; the few that can't (a phone on mobile data behind its carrier, a strict office or hotel
 network) fall back to our **TURN** relay, which passes their media on still encrypted end to end,
 so it can't read it. STUN and TURN are one small server (`aws/stun`), the relay only for devices
-with a short-lived password from the API. Each browser counts how its connections went (same
+with a short-lived password from the API: for this site's pages, or for a show's host that gives
+its code and key (a sign in a signage player's frame, which hides whose page it is). Each browser counts how its connections went (same
 network, direct, or relayed), and the server reports its own counts every minute (relays, data,
 what it turned away), so Admin → Servers shows how much the relay is needed, with no addresses kept.
 The relay may be switched off at any time, from Admin or by itself once the month's data allowance

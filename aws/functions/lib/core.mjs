@@ -83,6 +83,14 @@ export function iceServers(turn, now) {
 // - none while the relay is switched off, or once the month's data is nearly used.
 // Each one asked for is counted (given, or why not) in the day's anonymous traffic counts.
 export const TURN_LIMITS = { perAddressHour: 30, allHour: 3000 };
+/** Is this the host of a show that's still there? Its code and host key. */
+async function isHostOf(store, show, key, now) {
+  const id = String(show || '').toUpperCase();
+  if (!store || !/^[A-Z0-9]{6}$/.test(id) || !key) return false;
+  const ev = await store.getEvent(id).catch(() => null);
+  return !!(alive(ev, now) && sha256hex(String(key)) === ev.hostKeyHash);
+}
+
 async function ice(req, deps, now) {
   const none = (why) => ({ status: 200, body: { iceServers: [], ttl: 0, ...(why ? { why } : {}) } });
   const t = deps.turn;
@@ -90,7 +98,12 @@ async function ice(req, deps, now) {
   const count = async (k) => deps.store?.bumpTraffic?.(dayOf(now), { [`turn:${k}`]: 1 }).catch(() => {});
   const origin = String(req.headers?.origin || '');
   const allowed = t.origins || (deps.cdn ? [deps.cdn, deps.cdn.replace('://', '://www.')] : []);
-  if (!allowed.includes(origin)) { await count('other_site'); return none('only for this site'); }
+  // A show's own host, wherever its page is (a signage player's frame hides the page's origin, and
+  // a TV there can't reach a screen on another network without the relay): its code and host key.
+  if (!allowed.includes(origin) && !(await isHostOf(deps.store, req.query?.e, req.headers?.['x-host-key'], now))) {
+    await count('other_site');
+    return none('only for this site');
+  }
   if (deps.relayState) {
     const r = await deps.relayState().catch(() => null);
     if (r && !r.open) { await count('off'); return none('relay off'); }

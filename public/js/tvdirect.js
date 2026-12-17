@@ -21,7 +21,7 @@
 // Sound: one at a time. A shared screen's plays (the spotlit one, else the first that has sound).
 // Cameras' sound stays off unless turned on: a phone's microphone in the same room as the TV's
 // speakers feeds back. With it on, the spotlit camera's sound plays.
-import { api, meshSocket, drawQR, withShowName } from '/js/vm.js';
+import { api, meshSocket, drawQR, withShowName, relayAsHost } from '/js/vm.js';
 import { HostHub } from '/js/rtc.js';
 
 const $ = (s) => document.querySelector(s);
@@ -83,6 +83,7 @@ export function listen(o = {}) {
       setTimeout(() => wanted && !sock && listen(), 15000); // (it tries again by itself)
       return;
     }
+    await relayAsHost(ev.id, ev.hostKey); // (in a signage player's frame, only its key gets it the relay)
     await lanBase();
     drawJoin();
     if (!wanted) return; // (stopped meanwhile: a studio's event, or the sign went out of sight)

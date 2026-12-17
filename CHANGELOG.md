@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.105.0 — a sign gets the relay
+**Deploy:** `./aws/deploy.sh` (the API too, not only the site). It builds on 0.104.0.
+
+**A screen shared to a TV on a sign connects across a network.** A TV showing `/tv` in Rise Vision (and other signage players) never got a password for the site's relay: the player's frame hides that the page is this site's, and the API only gives passwords to this site's pages. On a network where two computers can't reach each other directly (different parts of a campus or office network), a screen shared to the TV then waited and timed out. Now a show's host asks with its code and key, and the API gives it a password wherever its page is; a wrong key or code gets none. A TV's own room waits up to 2 seconds for it before it listens, so the first screen to join can use it.
+
+**A page with no relay password asks again.** It asked once, and a sign that started before its network was up stayed without the relay until it was reloaded. Now it asks again after 15 seconds, then less often (up to every 10 minutes), until it has one.
+
 ## 0.104.0 — a sign steps aside when the player moves on
 **Deploy:** the site only (`./aws/deploy.sh` does it). It builds on 0.103.0.
 

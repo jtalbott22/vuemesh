@@ -479,6 +479,16 @@ ok('events expire after 30 days for the API and signaling');
   assert.equal((await ask({ origin: 'https://www.cdn.example' })).body.iceServers.length, 1, 'www. is this site too');
   ok("TURN passwords: only for this site's pages, not another site's or a script without an origin");
 
+  // a show's host, wherever its page is (a signage player's frame hides the origin): its code and key
+  const made = await call('POST', '/api/events', { kind: 'tv' });
+  const asHost = (e, k, origin = 'null') => api({ method: 'GET', path: '/api/ice', headers: { origin, 'x-host-key': k }, query: { e }, ip: '203.0.113.50' }, { ...deps, turn });
+  assert.equal((await asHost(made.body.id, made.body.hostKey)).body.iceServers.length, 1, "a framed TV with its host key gets one");
+  assert.equal((await asHost(made.body.id.toLowerCase(), made.body.hostKey, '')).body.iceServers.length, 1, 'no origin at all, the code in any case');
+  assert.equal((await asHost(made.body.id, 'not-the-key')).body.why, 'only for this site', 'a wrong key gets none');
+  assert.equal((await asHost('ZZZZZZ', made.body.hostKey)).body.iceServers.length, 0, "another show's code gets none");
+  assert.equal((await asHost('', made.body.hostKey)).body.iceServers.length, 0, 'no code gets none');
+  ok("TURN passwords: a show's host gets one with its code and key, wherever its page is; a wrong key or code gets none");
+
   // a few an hour per address, then none (another address still gets one); the next hour, again
   let given = 0;
   for (let i = 0; i < 40; i++) given += (await ask(site, '198.51.100.9')).body.iceServers.length;
